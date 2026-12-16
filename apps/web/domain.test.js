@@ -1,7 +1,2 @@
-import test from 'node:test';
-import assert from 'node:assert/strict';
-import { parseBRL,createDemoDonation,createDemoCampaign } from './domain.js';
-test('exact integer cents',()=>{assert.equal(parseBRL('50,01'),5001); assert.equal(parseBRL('25'),2500); assert.equal(parseBRL('0,1'),10)});
-test('malformed and out-of-range amounts fail closed',()=>{for(const v of ['1e3','-10','1.00','NaN','0','5000,01','0,99','2,123']) assert.throws(()=>createDemoDonation(v));});
-test('donation cannot represent payment',()=>{assert.deepEqual(createDemoDonation('50'),{mode:'synthetic',amountCents:5000,currency:'BRL',state:'simulated',settlement:'none'});});
-test('campaign preview is not onboarding',()=>{assert.equal(createDemoCampaign('5000,00','Igreja').state,'preview');assert.throws(()=>createDemoCampaign('99','Igreja'));assert.throws(()=>createDemoCampaign('5000','unknown'));});
+import test from "node:test";import assert from "node:assert/strict";import {cents} from "./domain.js";test("valores em centavos",()=>{assert.equal(cents("25,50"),2550);assert.equal(cents("10"),1000);for(const x of ["9,99","0","1e3","10.00","5000,01","10,999"])assert.throws(()=>cents(x));});
+import {context,simulate} from "./domain.js";test("Agora referencia somente demo",()=>{const c=context("?source=agora&campaign=natal-solidario&amount=7500");assert.equal(c.amountCents,7500);assert.equal(context("?source=agora&campaign=malicious&amount=7500").source,"generic");assert.equal(context("?source=agora&campaign=natal-solidario&amount=1").amountCents,5000)});test("nunca realiza pagamento",()=>{assert.equal(simulate("50").settlement,"none")});

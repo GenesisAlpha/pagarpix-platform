@@ -1,19 +1,3 @@
-// Synthetic-only domain logic. All amounts are integer cents; no provider calls.
-export function parseBRL(value) {
-  const normalized = String(value).trim();
-  if (!/^\d{1,7}(?:,\d{1,2})?$/.test(normalized)) throw new Error('Digite um valor válido, por exemplo 50,00.');
-  const [whole, fraction = ''] = normalized.split(',');
-  return Number(whole) * 100 + Number(fraction.padEnd(2, '0'));
-}
-export const formatBRL = cents => new Intl.NumberFormat('pt-BR', { style:'currency', currency:'BRL' }).format(cents / 100);
-export function createDemoDonation(value) {
-  const cents = parseBRL(value);
-  if (cents < 100 || cents > 500000) throw new Error('Escolha um valor entre R$ 1,00 e R$ 5.000,00.');
-  return Object.freeze({ mode:'synthetic', amountCents:cents, currency:'BRL', state:'simulated', settlement:'none' });
-}
-export function createDemoCampaign(value, type) {
-  const cents = parseBRL(value);
-  if(cents < 10000 || cents > 10000000) throw new Error('Escolha uma meta de R$ 100 a R$ 100.000.');
-  if(!['Associação / ONG','Igreja','Projeto comunitário'].includes(type)) throw new Error('Tipo inválido.');
-  return Object.freeze({ mode:'synthetic', type, goalCents:cents, state:'preview' });
-}
+export function cents(input,min=1000,max=500000){const val=String(input).trim();if(!/^\d{1,7}(?:,\d{1,2})?$/.test(val))throw Error("Digite um valor válido, por exemplo 50,00.");const [w,f=""]=val.split(",");const c=Number(w)*100+Number(f.padEnd(2,"0"));if(!Number.isSafeInteger(c)||c<min||c>max)throw Error("Valor fora do intervalo desta demonstração (R$ 10 a R$ 5.000).");return c;}export const brl=c=>new Intl.NumberFormat("pt-BR",{style:"currency",currency:"BRL"}).format(c/100);
+export function context(search){const p=new URLSearchParams(search);const ref=p.get("campaign");if(p.get("source")==="agora"&&ref==="natal-solidario"){let amount=5000;try{const candidate=p.get("amount");if(candidate!==null&&/^\d{4,6}$/.test(candidate)){const n=Number(candidate);if(n>=1000&&n<=500000)amount=n;}}catch{} return {mode:"synthetic",source:"agora",reference:"natal-solidario",amountCents:amount};}return {mode:"synthetic",source:"generic",reference:"checkout-demo",amountCents:5000};}
+export function simulate(value){return Object.freeze({mode:"synthetic",amountCents:cents(value),currency:"BRL",status:"simulation_only",settlement:"none"});}

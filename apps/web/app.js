@@ -1,29 +1,3 @@
-import { createDemoDonation, createDemoCampaign, formatBRL } from './domain.js';
-const q = selector => document.querySelector(selector);
-const amount = q('#amount');
-const choices = [...document.querySelectorAll('[data-amount]')];
-choices.forEach(button => {
-  button.addEventListener('click', () => {
-    amount.value = button.dataset.amount + ',00';
-    choices.forEach(b => { b.classList.toggle('active', b === button); b.setAttribute('aria-pressed', String(b === button)); });
-  });
-  button.setAttribute('aria-pressed', String(button.classList.contains('active')));
-});
-amount.addEventListener('input', () => choices.forEach(b => { b.classList.remove('active'); b.setAttribute('aria-pressed','false'); }));
-function result(element, message, error = false) {
-  element.textContent = message; element.hidden = false; element.classList.toggle('error', error);
-}
-q('#donation-form').addEventListener('submit', event => {
-  event.preventDefault();
-  try {
-    const demo = createDemoDonation(amount.value);
-    result(q('#result'), 'Simulação criada: ' + formatBRL(demo.amountCents) + '. Nenhum pagamento foi efetuado. Na operação real, o estado dependerá da confirmação do provedor e da conciliação.');
-  } catch(error) { result(q('#result'),error.message,true); }
-});
-q('#campaign-form').addEventListener('submit', event => {
-  event.preventDefault();
-  try {
-    const c = createDemoCampaign(q('#goal').value, q('#type').value);
-    result(q('#campaign-result'), 'Prévia: ' + c.type + ' · meta ' + formatBRL(c.goalCents) + '. Ativação indisponível: exige validação do beneficiário e do provedor.');
-  } catch(error) { result(q('#campaign-result'),error.message,true); }
-});
+import {context,simulate,brl} from "./domain.js";const inp=document.querySelector("#amount");const buttons=[...document.querySelectorAll("[data-amount]")];buttons.forEach(b=>{b.setAttribute("aria-pressed",String(b.classList.contains("active")));b.addEventListener("click",()=>{inp.value=b.dataset.amount+",00";buttons.forEach(x=>{x.classList.toggle("active",x===b);x.setAttribute("aria-pressed",String(x===b))})})});inp.addEventListener("input",()=>buttons.forEach(x=>{x.classList.remove("active");x.setAttribute("aria-pressed","false")}));const result=document.querySelector("#result");function show(msg,error=false){result.textContent=msg;result.hidden=false;result.classList.toggle("error",error);}
+const c=context(location.search);inp.value=(c.amountCents/100).toFixed(2).replace(".",",");buttons.forEach(b=>{const active=Number(b.dataset.amount)*100===c.amountCents;b.classList.toggle("active",active);b.setAttribute("aria-pressed",String(active));});if(c.source==="agora"){document.querySelector("#contextTag").textContent="AGORA.CHARITY · DEMO";document.querySelector("#merchant").textContent="Doação — Natal Solidário";document.querySelector("#reference").textContent="Referência ilustrativa: natal-solidario";}
+document.querySelector("#checkout").addEventListener("submit",e=>{e.preventDefault();try{const d=simulate(inp.value);show("Checkout simulado: "+brl(d.amountCents)+". Nenhum QR foi emitido; nenhum pagamento realizado.")}catch(err){show(err.message,true)}});
