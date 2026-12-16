@@ -1,0 +1,2 @@
+# Superseded scope — 16 December 2026
+Founder clarification: Agora.Charity, not PagarPix, owns charitable campaign lifecycle. PagarPix is a general checkout client for BRL payment intents. See [payment client boundary](PAYMENT-CLIENT.md). Former Christmas-specific UI is replaced. No live financial release authorization. Original discovery gates remain in force.

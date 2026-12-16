@@ -1,0 +1,4 @@
+# Partner onboarding — public technical briefing
+16 December 2026, corrected founder scope: AtlasCore provides technology infrastructure; Agora.Charity manages campaigns, PagarPix is the BRL checkout client, DePix.Center is the independent ramp client. No partnership, authorization or active financial service claimed.
+
+For PixGo / Eulen / other candidates: obtain approval for actual business category and named beneficiary settlement model; KYB for contracting entity and institution, payer requirements, provider accounts and funds destination, limitations and fees, webhook authentication, reconciliation, refund/MED and support. See PIXGO-TECHNICAL-GATE.md. Do not publish private KYB or secrets. Eulen documentation: https://docs.eulen.app/. Brazilian activity classification must be checked with qualified counsel and appropriate parties under applicable BCB rules.
