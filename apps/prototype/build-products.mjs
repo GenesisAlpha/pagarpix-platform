@@ -1,0 +1,2 @@
+import {spawnSync} from 'node:child_process';
+const products=process.argv.slice(2);for(const p of products.length?products:['wallet','depix','pagar']){if(!['wallet','depix','pagar'].includes(p))throw Error('Unrecognized product');const r=spawnSync('npm',['run','build','--','--outDir','bundles/'+p],{stdio:'inherit',env:{...process.env,VITE_PRODUCT:p},shell:process.platform==='win32'});if(r.status)process.exit(r.status)}
