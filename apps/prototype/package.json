@@ -1,0 +1,28 @@
+{
+  "name": "atlas-pagar-prototype",
+  "version": "0.3.0",
+  "description": "",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "test": "node --test",
+    "build:all": "node build-products.mjs",
+    "test:browser": "node build-products.mjs && node browser-test.mjs"
+  },
+  "keywords": [],
+  "author": "",
+  "type": "module",
+  "dependencies": {
+    "@vitejs/plugin-react": "^6.3.1",
+    "lucide-react": "^1.94.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "vite": "^8.4.4"
+  },
+  "devDependencies": {
+    "@sparticuz/chromium": "^158.0.1",
+    "playwright": "^1.66.1",
+    "vite-plugin-singlefile": "^2.3.4"
+  },
+  "private": true
+}
