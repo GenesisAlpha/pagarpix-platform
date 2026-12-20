@@ -17,3 +17,6 @@ Um monorepo com componentes implantáveis separadamente: apps/web, services/api 
 
 ## Limites
 Não criar DB, integrar providers, movimentar fundos, iniciar deploys ou assumir custódia antes da definição aprovada. Recuperar e avaliar eventuais versões anteriores e respectivos direitos de utilização. O repositório é público neste momento: não guardar informação operacional sensível, credenciais ou dados de clientes.
+
+## AtlasCore Experience V1.0 — 2026-12-20
+Visual presentation release authorized for the official public domain. See [apps/web](apps/web/README.md) for the landing, access screens, and interactive demonstration dashboard. No financial runtime, authentication, real balances or provider activation is authorized by this release. Canonical ecosystem documentation: https://github.com/AtlasGlobal-Tech/atlascore-docs .
