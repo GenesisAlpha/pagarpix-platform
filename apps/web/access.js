@@ -5,10 +5,22 @@ const idPath='/api/identity?action=';let signupEnabled=false,requestId=crypto.ra
 function node(tag,text){const e=document.createElement(tag);if(text)e.textContent=text;return e}
 function button(text,type='button',cls='button primary'){const e=node('button',text);e.type=type;e.className=cls;return e}
 function field(text,type,name,auto){const l=node('label',text),i=node('input');i.type=type;i.name=name;i.autocomplete=auto;i.required=true;i.maxLength=type==='password'?72:254;l.append(i);return [l,i]}
+function codeForm(type='email', initialEmail=''){
+ identityArea.hidden=false;identityArea.replaceChildren();
+ const f=node('form'),[a,email]=field('E-mail','email','email','email');email.value=initialEmail;
+ const [b,code]=field('Código de 6 dígitos','text','code','one-time-code');code.inputMode='numeric';code.pattern='[0-9]{6}';code.maxLength=6;
+ const verify=button(type==='invite'?'Aceitar convite':'Entrar com código','submit');f.append(a,b,verify);identityArea.append(f);
+ if(type==='email'){const send=button('Enviar código por e-mail','button','button secondary');send.addEventListener('click',async()=>{if(!email.reportValidity())return;send.disabled=true;const r=await safe(idPath+'send-code',{email:email.value.trim()});send.disabled=false;status(identityStatus,r.ok?'Se já tem uma conta, consulte o e-mail para receber o código.':r.status===429?'Aguarde antes de solicitar outro código.':'Não foi possível solicitar o código agora.')});identityArea.append(send)}
+ else identityArea.append(node('p','Use o código enviado no convite Atlas ID. Não solicite um novo se acabou de receber o convite.'));
+ const back=button('Voltar ao login','button','button secondary');back.addEventListener('click',()=>authForm());identityArea.append(back);
+ f.addEventListener('submit',async e=>{e.preventDefault();verify.disabled=true;const r=await safe(idPath+'verify-code',{email:email.value.trim(),code:code.value,type});code.value='';verify.disabled=false;if(r.ok){status(identityStatus,'Sessão autenticada.');await loadMe()}else status(identityStatus,r.status===429?'Muitas tentativas. Aguarde.':'Código inválido, expirado ou indisponível. Verifique o e-mail e o tipo de acesso.')});
+}
 function authForm(mode='login'){
  identityArea.hidden=false;identityArea.replaceChildren();
  const h=node('form'),[a,email]=field('E-mail','email','email','email'),[b,password]=field('Senha','password','password',mode==='signup'?'new-password':'current-password');if(mode==='signup')password.minLength=12;
  const submit=button(mode==='signup'?'Criar Atlas ID':'Entrar','submit');h.append(a,b,submit);identityArea.append(h);
+ const otp=button('Entrar com código por e-mail','button','button secondary');otp.addEventListener('click',()=>codeForm('email',email.value));identityArea.append(otp);
+ const invite=button('Tenho um convite','button','button secondary');invite.addEventListener('click',()=>codeForm('invite',email.value));identityArea.append(invite);
  if(signupEnabled){const toggle=button(mode==='signup'?'Já tenho conta':'Criar conta','button','button secondary');toggle.addEventListener('click',()=>authForm(mode==='signup'?'login':'signup'));identityArea.append(toggle)}
  h.addEventListener('submit',async e=>{e.preventDefault();submit.disabled=true;status(identityStatus,'Processando…');const result=await safe(idPath+mode,{email:email.value.trim(),password:password.value});password.value='';submit.disabled=false;if(result.ok&&mode==='signup'){status(identityStatus,'Consulte seu e-mail para confirmar o acesso. Depois entre com sua senha.');authForm('login')}else if(result.ok){status(identityStatus,'Sessão autenticada.');await loadMe()}else status(identityStatus,result.status===429?'Muitas tentativas. Aguarde e tente novamente.':result.status===401?'E-mail/senha inválidos ou e-mail não confirmado.':'Não foi possível concluir agora. Tente novamente mais tarde.')});
 }

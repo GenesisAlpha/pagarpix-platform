@@ -63,6 +63,25 @@ export function createIdentityHandler({product,env=process.env,fetchImpl=fetch})
     // Never set a cookie from signup. Confirmation and password sign-in are separate.
     return json({status:'check_email'},202);
    }
+   // Invite and email OTP do not grant product or financial privileges.
+   if(action==='send-code'){
+    if(!validEmail(input.email))return json({error:'invalid_email'},400);
+    const r=await upstream('/auth/v1/otp',{method:'POST',body:{email:input.email.trim().toLowerCase(),create_user:false}});
+    if(r.status===429)return json({error:'rate_limited'},429);
+    // Same response for existing and unknown addresses; never create users.
+    if(r.status>=500)return json({error:'temporarily_unavailable'},503);
+    return json({status:'check_email'},202);
+   }
+   if(action==='verify-code'){
+    if(!validEmail(input.email)||typeof input.code!=='string'||!/^\d{6}$/.test(input.code)||!['invite','email'].includes(input.type))return json({error:'invalid_code'},400);
+    const r=await upstream('/auth/v1/verify',{method:'POST',body:{email:input.email.trim().toLowerCase(),token:input.code,type:input.type}});
+    if(r.status===429)return json({error:'rate_limited'},429);
+    if(!r.ok)return json({error:'invalid_or_expired_code'},401);
+    const t=await r.json();const u=await getUser(t.access_token);
+    if(!u||u.email.toLowerCase()!==input.email.trim().toLowerCase())return json({error:'unconfirmed_or_invalid'},401);
+    const seconds=Math.min(TTL,Number(t.expires_in)||0);if(!Number.isFinite(seconds)||seconds<1)return json({error:'invalid_session'},401);
+    return json({status:'authenticated'},200,{'Set-Cookie':sessionCookie(t.access_token,seconds)});
+   }
    if(action==='login'){
     if(!validEmail(input.email)||typeof input.password!=='string'||input.password.length>72||!input.password)return json({error:'invalid_credentials'},400);
     const r=await upstream('/auth/v1/token?grant_type=password',{method:'POST',body:{email:input.email.trim().toLowerCase(),password:input.password}});
