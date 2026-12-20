@@ -1,0 +1,12 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {createHmac,randomUUID} from 'node:crypto';
+import {createIntakeHandler} from './intake.mjs';
+const origin='https://pagarpix.org';
+const env={ATLASDESK_ORIGIN:'https://crm.example.test',ATLASDESK_WEBHOOK_URL:'https://crm.example.test/api/v1/webhooks/in/test-source-123',ATLASDESK_WEBHOOK_SECRET:'a'.repeat(32),ATLASDESK_INTAKE_ENABLED:'true'};
+const input={requestId:randomUUID(),name:'Synthetic Test',email:'test@example.invalid',company:'Example Test',segment:'retail',volume:'prefer-not',contactPermission:true,tenantId:'untrusted',stage:'won'};
+function request(data=input,actualOrigin=origin){return new Request(origin+'/api/intake',{method:'POST',headers:{Origin:actualOrigin,'Content-Type':'application/json'},body:JSON.stringify(data)})}
+test('disabled without configuration; no request sent',async()=>{const h=createIntakeHandler({product:'pagarpix',env:{},fetchImpl:()=>assert.fail()});assert.equal((await h(request())).status,503)});
+test('same-origin signed delivery and stable external_id; strips arbitrary tenant/stage',async()=>{let count=0;const h=createIntakeHandler({product:'pagarpix',env,fetchImpl:async(url,o)=>{count++;assert.equal(url,env.ATLASDESK_WEBHOOK_URL);assert.equal(o.headers['X-Deskcomm-Signature'],createHmac('sha256',env.ATLASDESK_WEBHOOK_SECRET).update(o.body).digest('hex'));const p=JSON.parse(o.body);assert.equal(p.external_id,'atlas-pagarpix-'+input.requestId);assert.equal(p.source_product,'pagarpix');assert.ok(!p.tenantId&&!p.stage);return Response.json({data:{lead_id:'synthetic'}})}});assert.equal((await h(request())).status,201);assert.equal((await h(request())).status,201);assert.equal(count,2)});
+test('wrong origin, invalid consent, honeypot blocked',async()=>{const h=createIntakeHandler({product:'pagarpix',env,fetchImpl:()=>assert.fail()});assert.equal((await h(request(input,'https://other.example'))).status,403);assert.equal((await h(request({...input,contactPermission:false}))).status,400);assert.equal((await h(request({...input,website:'spam'}))).status,400)});
+test('no false success on 2xx without CRM lead id or network ambiguity',async()=>{for(const fetchImpl of [async()=>Response.json({status:'ok'}),async()=>{throw Error('timeout')}]){const h=createIntakeHandler({product:'pagarpix',env,fetchImpl});const r=await h(request());assert.equal(r.status,503);assert.equal((await r.json()).retryWithSameRequestId,true)}});

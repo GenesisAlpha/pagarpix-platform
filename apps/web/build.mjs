@@ -9,3 +9,7 @@ for (const route of ['login','registo','recuperar','app']){
  await mkdir('dist/'+route,{recursive:true});await writeFile('dist/'+route+'/index.html',html);
 }
 await writeFile('dist/robots.txt','User-agent: *\nDisallow: /\n');
+
+await mkdir('dist/acesso',{recursive:true});
+await copyFile('access.html','dist/acesso/index.html');
+for(const name of ['access.css','access.js','access-bridge.js']) await copyFile(name,'dist/'+name);
