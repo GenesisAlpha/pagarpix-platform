@@ -20,14 +20,14 @@ const base = {
     color:'#18d4fa', meta: 'Explore a carteira digital do ecossistema AtlasCore.'
   },
   pagar: {
-    key: 'pagar', name: 'PagarPix', brandA: 'Pagar', brandB: 'Pix', tagline: 'PIX para negócios',
-    title: 'Receba por <em>PIX</em><br>com eficiência,<br>controle e segurança', subtitle: 'Cobranças e pagamentos para seu negócio.',
-    intro: 'Uma experiência de gestão de cobranças PIX, links de pagamento e atividade, pensada para empreendedores, lojas e prestadores de serviços.',
+    key: 'pagar', name: 'PagarPix', brandA: 'Pagar', brandB: 'Pix', tagline: 'Pix para negócios',
+    title: 'Receba por <em>Pix</em><br>com eficiência,<br>controle e segurança', subtitle: 'Cobranças e pagamentos para seu negócio.',
+    intro: 'Uma experiência de gestão de cobranças Pix, links de pagamento e atividade, pensada para empreendedores, lojas e prestadores de serviços.',
     cta: 'Criar conta', app: 'Painel do Negócio', appDesc: 'Gerencie cobranças, links de pagamento e acompanhe a atividade.',
-    features: [['qr','Cobranças via PIX','Explore a criação e o acompanhamento de cobranças.','cobrancas'],['link','Links de pagamento','Conheça a experiência de compartilhamento de cobranças.','links'],['chart','Gestão completa','Organize cobranças, pagamentos e atividade.','atividade'],['layers','Integração e automação','Conheça os fluxos previstos para seu negócio.','integracoes']],
+    features: [['qr','Cobranças via Pix','Explore a criação e o acompanhamento de cobranças.','cobrancas'],['link','Links de pagamento','Conheça a experiência de compartilhamento de cobranças.','links'],['chart','Gestão completa','Organize cobranças, pagamentos e atividade.','atividade'],['layers','Integração e automação','Conheça os fluxos previstos para seu negócio.','integracoes']],
     nav: [['home','Painel','inicio'],['qr','Cobranças','cobrancas'],['link','Links de pagamento','links'],['activity','Atividade','atividade'],['layers','Integrações','integracoes'],['settings','Configurações','configuracoes']],
     authTitle: 'Acesse sua conta no PagarPix', authIntro: 'Explore cobranças, links de pagamento e a atividade do seu negócio.',
-    color:'#18ec98', meta: 'Conheça a experiência PagarPix para cobranças PIX e gestão empresarial.'
+    color:'#18ec98', meta: 'Conheça a experiência PagarPix para cobranças Pix e gestão empresarial.'
   }
 };
 export const getBrand = key => base[key];
