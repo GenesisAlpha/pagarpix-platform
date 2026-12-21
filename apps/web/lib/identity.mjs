@@ -46,9 +46,10 @@ export function createIdentityHandler({product,env=process.env,fetchImpl=fetch})
    if(!cfg)return json({error:'identity_unavailable'},503);
    if(req.method==='GET'&&action==='me'){
     const token=readCookie(req),u=await getUser(token);if(!u)return json({error:'unauthenticated'},401);
-    const r=await upstream('/rest/v1/atlas_product_access_requests?select=product,status,display_name,created_at&product=eq.'+product,{token});
+    const r=await upstream('/rest/v1/atlas_product_access_requests?select=product,status,display_name,created_at,access_origin,authorized_at&product=eq.'+product,{token});
     if(!r.ok)return json({error:'access_lookup_unavailable'},503);
-    return json({user:{id:u.id,email:u.email},request:(await r.json())[0]||null,financialEnabled:false});
+    const request=(await r.json())[0]||null;
+    return json({user:{id:u.id,email:u.email},request,accessGranted:request?.status==='approved',financialEnabled:false});
    }
    if(req.method!=='POST')return json({error:'method_not_allowed'},405,{'Allow':'GET, POST'});
    // All mutations require same-origin HTTPS JSON. No wildcard CORS.
