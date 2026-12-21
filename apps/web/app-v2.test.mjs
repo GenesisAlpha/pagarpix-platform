@@ -1,0 +1,12 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFile} from 'node:fs/promises';
+import {cents,createDraft,visibleStatus,cancelDraft,simulateSettlement,useFixedModel,guide} from './app-model.mjs';
+const base={kind:'link',title:'Venda de teste',amount:1050,id:'demo-test-id-0001',mode:'temporary',hours:1,now:1000};
+test('integer cents and explicit demo bounds',()=>{assert.equal(cents('10,50'),1050);for(const x of ['0','1e2','1.234','-5','5000,01'])assert.throws(()=>cents(x))});
+test('fixed and expiring models, no URL or payment code',()=>{const t=createDraft(base),f=createDraft({...base,mode:'fixed'});assert.equal(visibleStatus(t,3601000),'expired');assert.equal(f.expiresAt,null);for(const r of [t,f]){assert.equal(r.demo,true);assert.equal(r.status,'draft');for(const k of ['paymentCode','qrCode','checkoutUrl','destination'])assert.ok(!(k in r))}});
+test('synthetic payment confirmation is explicit and not repeated',()=>{const r=createDraft(base),paid=simulateSettlement(r,1001);assert.equal(paid.status,'simulated_paid');assert.throws(()=>simulateSettlement(paid,1002));assert.throws(()=>simulateSettlement(r,3601000));assert.throws(()=>simulateSettlement(createDraft({...base,kind:'transfer'}),1001));assert.equal(cancelDraft(r).status,'cancelled')});
+test('guide routes safe user intents and never claims a WhatsApp connection',()=>{assert.equal(guide('pagar','link para loja').target,'links');assert.equal(guide('pagar','API webhook').target,'integracoes');assert.match(guide('pagar','WhatsApp').text,/não está vinculado/);assert.match(guide('wallet','minha seed').text,/Nunca envie/)});
+test('service worker handles navigation only; no identity or API caching',async()=>{const sw=await readFile('sw.js','utf8');assert.match(sw,/mode!=='navigate'/);assert.match(sw,/pathname!=='\/app\/'/);assert.match(sw,/cache:'no-store'/);assert.match(sw,/cache.add\('\/app\/offline.html'\)/);const ui=await readFile('app-v2.js','utf8');assert.match(ui,/api\/identity\?action=me/);assert.doesNotMatch(ui,/localStorage|sessionStorage|document\.cookie|api\/charges['"]|api\/webhooks['"]/);});
+
+test('fixed link template creates independent synthetic collection drafts',()=>{const f=createDraft({...base,mode:'fixed'});assert.throws(()=>simulateSettlement(f,1001));const a=useFixedModel(f,'demo-child-001',1001),b=useFixedModel(f,'demo-child-002',1002);assert.notEqual(a.id,b.id);assert.equal(a.kind,'collection');assert.equal(f.status,'draft');assert.equal(visibleStatus(simulateSettlement(a,1003),999999999),'simulated_paid')});
