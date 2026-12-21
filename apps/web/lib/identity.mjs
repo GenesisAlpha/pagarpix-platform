@@ -66,14 +66,18 @@ export function createIdentityHandler({product,env=process.env,fetchImpl=fetch})
    // Invite and email OTP do not grant product or financial privileges.
    if(action==='send-code'){
     if(!validEmail(input.email))return json({error:'invalid_email'},400);
-    const r=await upstream('/auth/v1/otp',{method:'POST',body:{email:input.email.trim().toLowerCase(),create_user:false}});
+    const email=input.email.trim().toLowerCase();
+    let r=await upstream('/auth/v1/otp',{method:'POST',body:{email,create_user:false}});
+    // An invited, unconfirmed account can be rejected by /otp when signup is disabled.
+    // Resend an existing signup confirmation only; never open signup or create an account.
+    if(r.status===422){const err=await r.json().catch(()=>({}));if(err.error_code==='signup_disabled')r=await upstream('/auth/v1/resend',{method:'POST',body:{email,type:'signup'}});}
     if(r.status===429)return json({error:'rate_limited'},429);
     // Same response for existing and unknown addresses; never create users.
     if(r.status>=500)return json({error:'temporarily_unavailable'},503);
     return json({status:'check_email'},202);
    }
    if(action==='verify-code'){
-    if(!validEmail(input.email)||typeof input.code!=='string'||!/^\d{6}$/.test(input.code)||!['invite','email'].includes(input.type))return json({error:'invalid_code'},400);
+    if(!validEmail(input.email)||typeof input.code!=='string'||!/^\d{8}$/.test(input.code)||!['invite','email'].includes(input.type))return json({error:'invalid_code'},400);
     const r=await upstream('/auth/v1/verify',{method:'POST',body:{email:input.email.trim().toLowerCase(),token:input.code,type:input.type}});
     if(r.status===429)return json({error:'rate_limited'},429);
     if(!r.ok)return json({error:'invalid_or_expired_code'},401);

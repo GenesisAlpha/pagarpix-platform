@@ -8,11 +8,11 @@ function field(text,type,name,auto){const l=node('label',text),i=node('input');i
 function codeForm(type='email', initialEmail=''){
  identityArea.hidden=false;identityArea.replaceChildren();
  const f=node('form'),[a,email]=field('E-mail','email','email','email');email.value=initialEmail;
- const [b,code]=field('Código de 6 dígitos','text','code','one-time-code');code.inputMode='numeric';code.pattern='[0-9]{6}';code.maxLength=6;
+ const [b,code]=field('Código de 8 dígitos','text','code','one-time-code');code.inputMode='numeric';code.pattern='[0-9]{8}';code.maxLength=8;
  const verify=button(type==='invite'?'Aceitar convite':'Entrar com código','submit');f.append(a,b,verify);identityArea.append(f);
- if(type==='email'){const send=button('Enviar código por e-mail','button','button secondary');send.addEventListener('click',async()=>{if(!email.reportValidity())return;send.disabled=true;const r=await safe(idPath+'send-code',{email:email.value.trim()});send.disabled=false;status(identityStatus,r.ok?'Se já tem uma conta, consulte o e-mail para receber o código.':r.status===429?'Aguarde antes de solicitar outro código.':'Não foi possível solicitar o código agora.')});identityArea.append(send)}
+ if(type==='email'){const send=button('Enviar código por e-mail','button','button secondary');send.addEventListener('click',async()=>{if(!email.reportValidity())return;send.disabled=true;const r=await safe(idPath+'send-code',{email:email.value.trim()});send.disabled=false;status(identityStatus,r.ok?'Se a conta estiver habilitada, consulte o e-mail e utilize apenas o código mais recente.':r.status===429?'Aguarde antes de solicitar outro código.':'Não foi possível solicitar o código agora.')});identityArea.append(send)}
  else identityArea.append(node('p','Use o código enviado no convite Atlas ID. Não solicite um novo se acabou de receber o convite.'));
- const back=button('Voltar ao login','button','button secondary');back.addEventListener('click',()=>authForm());identityArea.append(back);
+ const back=button('Entrar com senha','button','button secondary');back.addEventListener('click',()=>authForm());identityArea.append(back);
  f.addEventListener('submit',async e=>{e.preventDefault();verify.disabled=true;const r=await safe(idPath+'verify-code',{email:email.value.trim(),code:code.value,type});code.value='';verify.disabled=false;if(r.ok){status(identityStatus,'Sessão autenticada.');await loadMe()}else status(identityStatus,r.status===429?'Muitas tentativas. Aguarde.':'Código inválido, expirado ou indisponível. Verifique o e-mail e o tipo de acesso.')});
 }
 function authForm(mode='login'){
@@ -25,11 +25,11 @@ function authForm(mode='login'){
  h.addEventListener('submit',async e=>{e.preventDefault();submit.disabled=true;status(identityStatus,'Processando…');const result=await safe(idPath+mode,{email:email.value.trim(),password:password.value});password.value='';submit.disabled=false;if(result.ok&&mode==='signup'){status(identityStatus,'Consulte seu e-mail para confirmar o acesso. Depois entre com sua senha.');authForm('login')}else if(result.ok){status(identityStatus,'Sessão autenticada.');await loadMe()}else status(identityStatus,result.status===429?'Muitas tentativas. Aguarde e tente novamente.':result.status===401?'E-mail/senha inválidos ou e-mail não confirmado.':'Não foi possível concluir agora. Tente novamente mais tarde.')});
 }
 async function loadMe(){
- const r=await safe(idPath+'me');if(!r.ok){authForm(new URLSearchParams(location.search).get('mode')==='signup'&&signupEnabled?'signup':'login');return}
+ const r=await safe(idPath+'me');if(!r.ok){if(new URLSearchParams(location.search).get('mode')==='signup'&&signupEnabled)authForm('signup');else codeForm('email');return}
  const {user,request}=r.data;identityArea.hidden=false;identityArea.replaceChildren();status(identityStatus,'Sessão ativa · '+user.email);
  if(request){identityArea.append(node('p','Solicitação: '+({pending:'Em análise',approved:'Aprovada — aguarde ativação',rejected:'Não aprovada',revoked:'Revogada'}[request.status]||'Em análise')))}
  else{const f=node('form'),[l,n]=field('Nome ou negócio','text','displayName','organization'),submit=button('Solicitar acesso','submit');n.minLength=2;n.maxLength=120;f.append(l,submit);identityArea.append(f);f.addEventListener('submit',async e=>{e.preventDefault();submit.disabled=true;const r=await safe(idPath+'request-access',{displayName:n.value});submit.disabled=false;if(r.ok)await loadMe();else status(identityStatus,'Não foi possível gravar a solicitação. Tente novamente.')})}
- const out=button('Sair','button','button secondary');out.addEventListener('click',async()=>{await safe(idPath+'logout',{});status(identityStatus,'Sessão encerrada.');authForm()});identityArea.append(out);
+ const out=button('Sair','button','button secondary');out.addEventListener('click',async()=>{await safe(idPath+'logout',{});status(identityStatus,'Sessão encerrada.');codeForm('email')});identityArea.append(out);
 }
 async function start(){
  if(location.hash)history.replaceState(null,'',location.pathname+location.search);
