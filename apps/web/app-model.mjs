@@ -33,7 +33,7 @@ export function guide(brand,query) {
   const q=String(query).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
   const includes=(...words)=>words.some(w=>q.includes(w));
   if(includes('senha','chave privada','seed','token','otp','credencial')) return {text:'Nunca envie senhas, códigos de acesso, chaves ou credenciais ao assistente. Use a área de acesso oficial.',target:'configuracoes'};
-  if(includes('whatsapp','zap','atendente')) return {text:'O atendimento por WhatsApp está previsto. O canal ainda não está vinculado e nenhuma mensagem será enviada.',target:'assistente'};
+  if(includes('whatsapp','zap','atendente')) return {text:'A automação do concierge no WhatsApp ainda não está vinculada. Use os contactos de atendimento publicados; nenhuma mensagem será enviada automaticamente.',target:'assistente'};
   if(includes('instal','pwa','app no')) return {text:'Abra Configurações e escolha Instalar aplicativo. No iPhone, use Compartilhar e Adicionar à Tela de Início.',target:'configuracoes'};
   if(brand==='pagar'){
     if(includes('link','social','instagram','loja','venda'))return {text:'Em Links, prepare um modelo fixo reutilizável ou temporário. A prévia local não é um link pagável. Integrações de loja dependem do backend autorizado.',target:'links'};
