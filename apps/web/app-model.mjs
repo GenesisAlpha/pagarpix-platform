@@ -36,13 +36,22 @@ export function guide(brand,query) {
   if(includes('whatsapp','zap','atendente')) return {text:'A automação do concierge no WhatsApp ainda não está vinculada. Use os contactos de atendimento publicados; nenhuma mensagem será enviada automaticamente.',target:'assistente'};
   if(includes('instal','pwa','app no')) return {text:'Abra Configurações e escolha Instalar aplicativo. No iPhone, use Compartilhar e Adicionar à Tela de Início.',target:'configuracoes'};
   if(brand==='pagar'){
-    if(includes('link','social','instagram','loja','venda'))return {text:'Em Links, prepare um modelo fixo reutilizável ou temporário. A prévia local não é um link pagável. Integrações de loja dependem do backend autorizado.',target:'links'};
+    if(includes('link','social','instagram','venda'))return {text:'Em Links, prepare um modelo fixo reutilizável ou temporário. A prévia local não é um link pagável. Integrações de loja dependem do backend autorizado.',target:'links'};
     if(includes('api','webhook','integr','e-commerce'))return {text:'Em Integrações, consulte o contrato de cobrança, retorno de estados e checkout. Chaves de merchant permanecem no backend.',target:'integracoes'};
+    if(includes('loja','negocio','comerciante'))return {text:'Abra Loja / Negócio para conhecer as opções e a ativação prevista. Nenhum cadastro real será criado nesta demonstração.',target:'negocio'};
     if(includes('envia','transfer','paga'))return {text:'Em Transferir, prepare um rascunho sem destino real. Envio de recursos requer uma conta elegível e uma autorização financeira separada.',target:'transferir'};
     if(includes('saldo','histor','extrato','status','atividade'))return {text:'Consulte a atividade da sessão. Nesta versão, os registros são apenas simulações e não representam saldo real.',target:'atividade'};
     return {text:'Comece por Cobrar ou Receber. Informe um valor demonstrativo e confira a prévia; a emissão real ainda não está habilitada.',target:'cobrancas'};
   }
-  if(brand==='depix')return {text:'Use Converter para simular uma direção Pix ↔ DePiX. Não é cotação, emissão de Pix ou conversão de fundos.',target:'converter'};
+  if(brand==='depix'){
+    if(includes('convert','convers','cotacao'))return {text:'Use Converter para simular uma direção Pix ↔ DePiX. Não é cotação, emissão de Pix ou conversão de fundos.',target:'converter'};
+    if(includes('carteira','wallet','endereco','ativos'))return {text:'Abra Carteira para explorar as opções AtlasWallet integrada e carteira externa. Nenhuma carteira é criada ou conectada nesta demonstração.',target:'carteira'};
+    if(includes('api','webhook','integr','e-commerce','loja','negocio','comerciante'))return {text:'Abra Loja / Negócio para conhecer as capacidades e condições de ativação de cobranças. Nenhum cadastro ou credencial real será criado nesta demonstração.',target:'negocio'};
+    if(includes('link','social','instagram'))return {text:'Prepare um modelo demonstrativo de link fixo ou temporário. Não gera URL pagável.',target:'links'};
+    if(includes('cobr','receb','pix'))return {text:'Use Cobrar ou Receber para criar um rascunho local sem QR Code pagável. O motor de cobranças real permanece desligado.',target:'cobrancas'};
+    if(includes('envia','transfer'))return {text:'Prepare um rascunho de transferência sem destino ou envio real.',target:'transferir'};
+    return {text:'Use Converter para simular uma direção Pix ↔ DePiX. Não é cotação, emissão de Pix ou conversão de fundos.',target:'converter'};
+  }
   return {text:'Abra Ativos para conhecer a estrutura watch-only. A conexão de carteiras e assinatura externa dependem da homologação; nunca informe sua seed.',target:'ativos'};
 }
 
@@ -50,3 +59,12 @@ export function useFixedModel(record,id,now=Date.now()){
   if(record.demo!==true||record.kind!=='link'||record.mode!=='fixed'||visibleStatus(record,now)!=='draft')throw Error('Modelo fixo indisponível.');
   return createDraft({kind:'collection',amount:record.amount,title:record.title,id,now});
 }
+
+// Navigation is intentionally public and origin-only. Atlas ID sessions remain
+// origin-scoped until the separately reviewed SSO service is implemented.
+const publicProducts=Object.freeze([
+  Object.freeze({key:'wallet',name:'AtlasWallet',description:'Carteiras e ativos',url:'https://atlaswallet.org/app/'}),
+  Object.freeze({key:'depix',name:'DePiX.Center',description:'Conversões, carteira e cobranças',url:'https://depix.center/app/'}),
+  Object.freeze({key:'pagar',name:'PagarPiX',description:'Pagamentos e negócios',url:'https://pagarpix.org/app/'})
+]);
+export const productLinks=()=>publicProducts;

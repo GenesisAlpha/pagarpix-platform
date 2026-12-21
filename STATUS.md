@@ -7,3 +7,9 @@
 - Use existing approved product icon. Pix described in text until original Banco Central brand assets are approved and available.
 - PWA install prompt supported where browser allows it; app-only service worker caches generic offline notice, never Auth/API data.
 - See the PR for exact test and deployment evidence. No live activation.
+
+## Coordinated P0 web release candidate
+- Public application picker across the three canonical domains; sessions are still verified per origin, not SSO.
+- DePiX includes native demo collection, receive, transfer, fixed/temporary link and Loja / Negócio views; choice of integrated/external wallet is informational only, with no wallet creation, signing, external address collection or real funds.
+- Shared profile descriptions (Particular, Comerciante, Business), no assigned tiers/fees/limits or merchant API activation.
+- Local Node 24 test suite and static build verified with original unchanged assets. Browser acceptance and Vercel production evidence remain separate. See AtlasGlobal-Tech/atlascore-docs PR #9; operating controls unchanged.

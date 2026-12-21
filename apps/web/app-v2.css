@@ -8,3 +8,6 @@ body[data-brand=wallet]{--bg:#08111e;--nav:#0d1b2b;--panel:#11233a;--panel2:#183
 @media(prefers-reduced-motion:reduce){*,*:before,*:after{transition:none!important;animation:none!important;scroll-behavior:auto!important}}
 
 [hidden]{display:none!important}.symbol svg{display:block;flex:none}.balance .btn{align-self:flex-start}.top-right .badge{white-space:nowrap}.row .btn{white-space:nowrap}
+
+.productlinks a{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:12px}.productlinks a strong,.productlinks a small{display:block}.productlinks a small{color:var(--muted);font-size:.8rem}.productlinks a[aria-current=page]{border-color:var(--accent);background:var(--accent-dark)}.productarrow{font-size:.8rem;color:var(--muted)}.profilelist{display:grid;gap:10px}.profileitem{border:1px solid var(--line);border-radius:12px;padding:12px}.profileitem p{font-size:.85rem;margin-top:5px}.merchant-actions{grid-template-columns:repeat(2,minmax(0,1fr));margin:16px 0}
+@media(max-width:720px){.top .badge{display:none}.top-right{flex-shrink:0}.top .logo{min-width:0;font-size:.98rem}.top .logo img{width:30px;height:30px}.top{gap:6px}.top-right .btn{padding:7px 8px}.merchant-actions{grid-template-columns:repeat(2,minmax(0,1fr))}}
