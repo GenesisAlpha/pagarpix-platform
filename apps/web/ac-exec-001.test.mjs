@@ -87,3 +87,16 @@ test('AC-EXEC-001 CSP, VR-01 semantic h1, safe-area and maskable PWA checks',asy
   const manifest=JSON.parse(await readFile('manifest.webmanifest','utf8'));
   assert.ok(manifest.icons.some(i=>i.purpose==='maskable'));
 });
+test('AC-EXEC-001 canonical shared/manifest.json SHA-256 anti-drift check',async()=>{
+  const {createHash}=await import('node:crypto');
+  const manifest=JSON.parse(await readFile('shared/manifest.json','utf8'));
+  assert.equal(manifest.version,'1.0.0');
+  assert.equal(manifest.canonicalRef,'AtlasGlobal-Tech/atlascore-docs@contracts/v1/shared-modules-manifest.v1.0.0.json');
+  const entries=Object.entries(manifest.modules);
+  assert.equal(entries.length,6);
+  for(const [filename,meta] of entries){
+    const buf=await readFile('shared/'+filename);
+    const actual=createHash('sha256').update(buf).digest('hex');
+    assert.equal(actual,meta.sha256,`shared/${filename} drifted from canonical manifest!`);
+  }
+});

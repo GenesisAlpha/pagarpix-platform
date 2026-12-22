@@ -230,6 +230,7 @@ body[data-brand="wallet"] .navlink[aria-current="page"],body[data-brand="depix"]
 
 .net-grid,.mode-grid,.profilelist,.layer-grid{display:grid;gap:10px}
 .net-item,.mode-item,.profileitem,.layer-item{border:1px solid var(--line);border-radius:12px;padding:12px;background:var(--panel2)}
+.mode-item{text-align:left;width:100%;color:inherit}
 .net-item.active,.mode-item.active{border-color:var(--accent);background:var(--accent-dark)}
 .net-item small,.mode-item small,.profileitem p,.layer-item small{display:block;font-size:.8rem;color:var(--muted);margin-top:4px}
 .layer-grid{grid-template-columns:repeat(5,minmax(0,1fr));margin-bottom:12px}

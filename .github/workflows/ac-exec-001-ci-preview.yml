@@ -1,0 +1,78 @@
+name: AC-EXEC-001 CI & Vercel Preview (PagarPiX)
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: ['feat/**', main]
+permissions:
+  contents: read
+  pull-requests: write
+jobs:
+  ci-verify:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/web
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Run tests (incl. canonical shared/manifest.json SHA-256 anti-drift)
+        run: npm test
+      - name: Build independent dist bundle
+        run: npm run build
+      - name: Verify dist/shared/manifest.json and strict CSP
+        run: |
+          node -e "
+            const fs = require('node:fs');
+            const m = JSON.parse(fs.readFileSync('dist/shared/manifest.json','utf8'));
+            if (m.version !== '1.0.0' || Object.keys(m.modules).length !== 6) process.exit(1);
+            const vc = JSON.parse(fs.readFileSync('vercel.json','utf8'));
+            const csp = vc.headers[0].headers.find(h => h.key === 'Content-Security-Policy').value;
+            if (csp.includes('unsafe-inline') || csp.includes('unsafe-eval') || csp.includes('cloudflareinsights')) process.exit(1);
+            console.log('Verified dist/shared/manifest.json v' + m.version + ' and strict CSP.');
+          "
+  vercel-orbia7-preview:
+    needs: ci-verify
+    if: github.event_name == 'pull_request' || startsWith(github.ref, 'refs/heads/feat/')
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/web
+    env:
+      VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+      VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Check orbia7 Vercel secrets availability
+        id: check
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+        run: |
+          if [ -n "$VERCEL_TOKEN" ] && [ -n "$VERCEL_ORG_ID" ] && [ -n "$VERCEL_PROJECT_ID" ]; then
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+            echo "### Vercel orbia7 Preview (pagarpix-natal-sandbox) — Awaiting Scoped Secrets" >> "$GITHUB_STEP_SUMMARY"
+            echo "Configure \VERCEL_TOKEN\, \VERCEL_ORG_ID\ and \VERCEL_PROJECT_ID\ for existing project \$projectName\ in \https://vercel.com/orbia7\." >> "$GITHUB_STEP_SUMMARY"
+          fi
+      - name: Pull Vercel preview config (orbia7 / pagarpix-natal-sandbox)
+        if: steps.check.outputs.ready == 'true'
+        run: npx --yes vercel@latest pull --yes --environment=preview --token="${{ secrets.VERCEL_TOKEN }}"
+      - name: Build prebuilt preview artifact
+        if: steps.check.outputs.ready == 'true'
+        run: npx --yes vercel@latest build --token="${{ secrets.VERCEL_TOKEN }}"
+      - name: Deploy protected preview (never --prod)
+        if: steps.check.outputs.ready == 'true'
+        run: |
+          URL=$(npx --yes vercel@latest deploy --prebuilt --token="${{ secrets.VERCEL_TOKEN }}")
+          echo "PREVIEW_URL=$URL" >> "$GITHUB_STEP_SUMMARY"
+          echo "### Protected Preview (pagarpix-natal-sandbox): $URL" >> "$GITHUB_STEP_SUMMARY"
