@@ -29,7 +29,7 @@ jobs:
           node -e "
             const fs = require('node:fs');
             const m = JSON.parse(fs.readFileSync('dist/shared/manifest.json','utf8'));
-            if (m.version !== '1.0.0' || Object.keys(m.modules).length !== 6) process.exit(1);
+            if (m.version !== '1.1.0' || Object.keys(m.modules).length !== 6) process.exit(1);
             const vc = JSON.parse(fs.readFileSync('vercel.json','utf8'));
             const csp = vc.headers[0].headers.find(h => h.key === 'Content-Security-Policy').value;
             if (csp.includes('unsafe-inline') || csp.includes('unsafe-eval') || csp.includes('cloudflareinsights')) process.exit(1);
@@ -61,10 +61,10 @@ jobs:
             echo "ready=true" >> "$GITHUB_OUTPUT"
           else
             echo "ready=false" >> "$GITHUB_OUTPUT"
-            echo "### Vercel orbia7 Preview (pagarpix-natal-sandbox) — Awaiting Scoped Secrets" >> "$GITHUB_STEP_SUMMARY"
+            echo "### Vercel orbia7 Preview (pagarpix-platform) — Awaiting Scoped Secrets" >> "$GITHUB_STEP_SUMMARY"
             echo "Configure \VERCEL_TOKEN\, \VERCEL_ORG_ID\ and \VERCEL_PROJECT_ID\ for existing project \$projectName\ in \https://vercel.com/orbia7\." >> "$GITHUB_STEP_SUMMARY"
           fi
-      - name: Pull Vercel preview config (orbia7 / pagarpix-natal-sandbox)
+      - name: Pull Vercel preview config (orbia7 / pagarpix-platform)
         if: steps.check.outputs.ready == 'true'
         run: npx --yes vercel@latest pull --yes --environment=preview --token="${{ secrets.VERCEL_TOKEN }}"
       - name: Build prebuilt preview artifact
@@ -75,4 +75,4 @@ jobs:
         run: |
           URL=$(npx --yes vercel@latest deploy --prebuilt --token="${{ secrets.VERCEL_TOKEN }}")
           echo "PREVIEW_URL=$URL" >> "$GITHUB_STEP_SUMMARY"
-          echo "### Protected Preview (pagarpix-natal-sandbox): $URL" >> "$GITHUB_STEP_SUMMARY"
+          echo "### Protected Preview (pagarpix-platform): $URL" >> "$GITHUB_STEP_SUMMARY"

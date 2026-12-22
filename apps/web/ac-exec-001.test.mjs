@@ -90,13 +90,16 @@ test('AC-EXEC-001 CSP, VR-01 semantic h1, safe-area and maskable PWA checks',asy
 test('AC-EXEC-001 canonical shared/manifest.json SHA-256 anti-drift check',async()=>{
   const {createHash}=await import('node:crypto');
   const manifest=JSON.parse(await readFile('shared/manifest.json','utf8'));
-  assert.equal(manifest.version,'1.0.0');
-  assert.equal(manifest.canonicalRef,'AtlasGlobal-Tech/atlascore-docs@contracts/v1/shared-modules-manifest.v1.0.0.json');
+  assert.equal(manifest.version,'1.1.0');
+  assert.equal(manifest.canonicalRef,'AtlasGlobal-Tech/atlascore-docs@contracts/v1/shared-modules-manifest.v1.1.0.json');
   const entries=Object.entries(manifest.modules);
   assert.equal(entries.length,6);
   for(const [filename,meta] of entries){
     const buf=await readFile('shared/'+filename);
     const actual=createHash('sha256').update(buf).digest('hex');
-    assert.equal(actual,meta.sha256,`shared/${filename} drifted from canonical manifest!`);
+    assert.equal(actual,meta.sha256,`shared/${filename} drifted from canonical v1.1.0 manifest!`);
   }
+  const engineFile=await readFile('lib/engine.mjs','utf8');
+  assert.match(engineFile,/MVP1A_PROVIDER_FIRST/);
+  assert.match(engineFile,/mvp1b_native_wallet/);
 });

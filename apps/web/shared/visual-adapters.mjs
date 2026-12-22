@@ -1,7 +1,7 @@
 /**
- * @atlascore/motion/visual-adapters — Layer 5 Creative Visual Engine Adapter Registry.
+ * @atlascore/motion/visual-adapters — Layer 5 Creative Visual Engine Adapter Registry v1.1.0.
  * Preserves `atlas-rc3-baseline` as default active engine and provides plug-in slots for
- * React Bits, Solid Bits, and Atlas-SI Studio with automatic fallback & financial UI protection.
+ * React Bits, Solid Bits, Magic Bento spotlight, and Atlas-SI Studio with automatic fallback.
  */
 
 export const RC3_VERSION = '0.1.0-rc.3';
@@ -38,7 +38,7 @@ const BUILTIN_ADAPTERS = Object.freeze({
   'react-bits': Object.freeze({
     id: 'react-bits',
     source: 'sergiomonteiro-atlas/react-bits',
-    version: 'plugin-contract-v1',
+    version: 'magic-bento-v1.1',
     supportedSlots: Object.freeze(['cardFx', 'background', 'logoMotion']),
     requiresWebGL: false,
     neverObscureCriticalFinanceUI: true,
@@ -131,4 +131,25 @@ export function detectBrowserMotionEnv() {
   const lowEndGpu = typeof navigator !== 'undefined' && typeof navigator.hardwareConcurrency === 'number' && navigator.hardwareConcurrency <= 2;
   const hidden = typeof document !== 'undefined' && document.hidden === true;
   return { prefersReducedMotion: reduced, saveData, lowEndGpu, documentHidden: hidden, inViewport: true };
+}
+
+/**
+ * Lightweight Magic Bento spotlight (React Bits pattern), CSP-safe ('self' only).
+ * Automatically disabled under prefers-reduced-motion, saveData, or non-hover pointers.
+ */
+export function attachMagicBentoSpotlight(rootEl, env = detectBrowserMotionEnv()) {
+  if (!rootEl || typeof rootEl.addEventListener !== 'function') return () => {};
+  const canHover = typeof matchMedia === 'function' && matchMedia('(hover: hover) and (pointer: fine)').matches;
+  if (env.prefersReducedMotion || env.saveData || !canHover) return () => {};
+
+  const onMove = e => {
+    const card = e.target?.closest?.('.bento-card');
+    if (!card || !rootEl.contains(card)) return;
+    const rect = card.getBoundingClientRect();
+    if (!rect.width || !rect.height) return;
+    card.style.setProperty('--spot-x', `${Math.round(((e.clientX - rect.left) / rect.width) * 100)}%`);
+    card.style.setProperty('--spot-y', `${Math.round(((e.clientY - rect.top) / rect.height) * 100)}%`);
+  };
+  rootEl.addEventListener('pointermove', onMove, { passive: true });
+  return () => rootEl.removeEventListener('pointermove', onMove);
 }

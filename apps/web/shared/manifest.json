@@ -1,14 +1,14 @@
 {
-    "schemaVersion":  "1.0",
-    "version":  "1.0.0",
-    "canonicalRef":  "AtlasGlobal-Tech/atlascore-docs@contracts/v1/shared-modules-manifest.v1.0.0.json",
-    "program":  "AC-EXEC-001",
+    "schemaVersion":  "1.1",
+    "version":  "1.1.0",
+    "canonicalRef":  "AtlasGlobal-Tech/atlascore-docs@contracts/v1/shared-modules-manifest.v1.1.0.json",
+    "program":  "AC-EXEC-001 / MVP 1A Provider-first",
     "updatedAt":  "2026-12-22",
-    "policy":  "Temporary controlled mirroring across the 3 product repos during incremental B-\u003eC migration. CI enforces exact SHA-256 match against this manifest; any drift fails npm test.",
+    "policy":  "Controlled mirroring during incremental B-\u003eC migration. CI verifies exact SHA-256 match against this v1.1.0 manifest.",
     "modules":  {
                     "app-shell.mjs":  {
-                                          "sha256":  "f7b93fd280b9403b0d17ce4360ba12f4ffdb4ca74061f0176e16b30ab158e266",
-                                          "bytes":  2853
+                                          "sha256":  "6fffbb18243e9fe995e5e7557b5589fc757de6cbfc50e8732573af23257962c1",
+                                          "bytes":  6133
                                       },
                     "bff-guard.mjs":  {
                                           "sha256":  "9bc6f018cec934efba8777aa88d17df816eb59e40f01bb6d9fc2cb61999ae034",
@@ -27,8 +27,8 @@
                                        "bytes":  4553
                                    },
                     "visual-adapters.mjs":  {
-                                                "sha256":  "6d97ce5ffc1fafb59d30396fa7e459159fe27da7097430ab35c024a178de70fa",
-                                                "bytes":  4944
+                                                "sha256":  "a50a4eb918ac7a2d4c7063cbe38f24e0e5210300055b60b17da9eed6f7e71ec0",
+                                                "bytes":  6052
                                             }
                 }
 }
