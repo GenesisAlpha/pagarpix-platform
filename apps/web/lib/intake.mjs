@@ -34,8 +34,8 @@ export function createIntakeHandler({product,env=process.env,fetchImpl=fetch}){
    }
    const program=p.program===undefined?'founding_merchant_2027':(typeof p.program==='string'&&ALLOWED_PROGRAMS.has(p.program)?p.program:null);
    if(!program)return json({error:'invalid_program'},400);
-   // Product, program, commercial team, and tenant source are fixed/allowlisted server-side.
-   const payload={external_id:'atlas-'+product+'-'+p.requestId,name:p.name.trim(),email:p.email.trim().toLowerCase(),company:p.company.trim(),segment:p.segment,estimated_monthly_volume:p.volume,source_product:product,products_of_interest:productsOfInterest,program,commercial_team:'atlascore-founding-merchants',contact_permission:'requested-business-contact',permission_version:'2026-12-23'};
+   // Product, program, commercial team, AI consent, and tenant source are fixed/allowlisted server-side.
+   const payload={external_id:'atlas-'+product+'-'+p.requestId,name:p.name.trim(),email:p.email.trim().toLowerCase(),company:p.company.trim(),segment:p.segment,estimated_monthly_volume:p.volume,source_product:product,products_of_interest:productsOfInterest,program,commercial_team:'atlascore-founding-merchants',contact_permission:'requested-business-contact',permission_version:'2026-12-23',ai_service_consent:true,ai_service_consent_version:'2026-12-23',submission_status:'completed'};
    if(p.phone)payload.phone=p.phone.trim();
    const body=JSON.stringify(payload);
    const signature=createHmac('sha256',secret).update(body).digest('hex');
