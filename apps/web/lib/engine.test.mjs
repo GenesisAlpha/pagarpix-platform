@@ -1,9 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createHmac } from 'node:crypto';
+import { createHash, createHmac } from 'node:crypto';
 import {
   createEngineHandler,
   buildEngineContextHeaders,
+  verifyEngineContextSignature,
+  canonicalizeQuery,
   isAllowedOrigin,
   sanitizePublicCheckout,
   sanitizeChargeResponse,
@@ -175,6 +177,7 @@ test('POST charge fails closed when authorized but financialEnabled=false', asyn
 
 test('POST charge propagates HMAC-signed server context, strips client spoofed fields, and sanitizes upstream response', async () => {
   let capturedHeaders;
+  let capturedRawBody;
   let capturedBody;
   const handler = createEngineHandler({
     product: 'pagarpix',
@@ -183,6 +186,7 @@ test('POST charge propagates HMAC-signed server context, strips client spoofed f
       accessRow: { product: 'pagarpix', status: 'approved', organization_id: 'org-1', tenant_id: 'ten-1', role: 'operator' },
       onEngine: async (_u, init) => {
         capturedHeaders = init.headers;
+        capturedRawBody = init.body;
         capturedBody = JSON.parse(init.body);
         return Response.json({
           id: 'internal-charge-uuid',
@@ -221,10 +225,23 @@ test('POST charge propagates HMAC-signed server context, strips client spoofed f
   assert.equal(capturedHeaders['X-Atlas-Role'], 'operator');
   assert.equal(capturedHeaders['X-Atlas-Product'], 'pagarpix');
   const ts = capturedHeaders['X-Atlas-Context-Timestamp'];
-  const expectedSig = 'v1=' + createHmac('sha256', SIGNING_SECRET)
-    .update(`${ts}.pagarpix.usr-1.ten-1.org-1.operator`)
-    .digest('hex');
+  const nonce = capturedHeaders['X-Atlas-Context-Nonce'];
+  assert.match(nonce, /^[a-f0-9]{32}$/);
+  const expectedBodyHash = createHash('sha256').update(capturedRawBody).digest('hex');
+  assert.equal(capturedHeaders['X-Atlas-Body-Sha256'], expectedBodyHash);
+  const canonical = ['v1', 'POST', '/api/charges', '', expectedBodyHash, 'pagarpix', 'usr-1', 'ten-1', 'org-1', 'operator', ts, nonce].join('\n');
+  const expectedSig = 'v1=' + createHmac('sha256', SIGNING_SECRET).update(canonical).digest('hex');
   assert.equal(capturedHeaders['X-Atlas-Context-Signature'], expectedSig);
+  const verified = verifyEngineContextSignature({
+    method: 'POST',
+    path: '/api/charges',
+    query: '',
+    rawBody: capturedRawBody,
+    headers: capturedHeaders,
+    signingSecret: SIGNING_SECRET,
+    nowSeconds: Number(ts),
+  });
+  assert.equal(verified.ok, true);
   assert.equal(capturedBody.provider, undefined);
   assert.equal(capturedBody.providerAccountId, undefined);
   assert.equal(capturedBody.tenantId, undefined);
@@ -454,6 +471,7 @@ test('ATLASCORE_ENGINE_API_VERSION=v1 routes cleanly to Hermes /v1 contracts wit
   const cap = await (await handler(new Request(`${PAGARPIX_ORIGIN}/api/engine?action=capabilities`))).json();
   assert.equal(cap.engineApiVersion, 'v1');
   assert.equal(cap.contextSigningConfigured, true);
+  assert.equal(cap.contextSignatureSpec, 'v1-request-bound');
 
   const ch = await handler(postJson(PAGARPIX_ORIGIN, 'charge', { externalId: 'v1-ord-001', amountMinor: 2500 }, { cookie: COOKIE }));
   assert.equal(ch.status, 201);
@@ -485,4 +503,77 @@ test('ATLASCORE_ENGINE_API_VERSION=v1 routes cleanly to Hermes /v1 contracts wit
   for (const s of seen) {
     if (!s.url.includes('/v1/checkout-sessions/')) assert.match(s.sig, /^v1=[a-f0-9]{64}$/);
   }
+});
+
+test('request-bound HMAC binds method, path, canonical query, body hash, auth context, timestamp and nonce; blocks expiration and replay while preserving financial idempotency', async () => {
+  assert.equal(canonicalizeQuery('?z=2&a=1&a=0'), 'a=0&a=1&z=2');
+
+  const authz = { userId: 'usr-1', tenantId: 'ten-1', organizationId: 'org-1', role: 'operator', product: 'pagarpix' };
+  const rawBody = JSON.stringify({ externalId: 'idem-0001', amountMinor: 1500, currency: 'BRL', brandSlug: 'pagarpix' });
+  const now = 1766450000;
+  const nonceA = 'a'.repeat(32);
+  const nonceB = 'b'.repeat(32);
+
+  const headersA = buildEngineContextHeaders(authz, {
+    method: 'POST',
+    path: '/v1/charges',
+    query: 'b=2&a=1',
+    rawBody,
+    product: 'pagarpix',
+    signingSecret: SIGNING_SECRET,
+    nowSeconds: now,
+    nonce: nonceA,
+  });
+
+  // Unsorted vs sorted query produces identical canonical signature.
+  assert.equal(verifyEngineContextSignature({ method: 'POST', path: '/v1/charges', query: '?a=1&b=2', rawBody, headers: headersA, signingSecret: SIGNING_SECRET, nowSeconds: now }).ok, true);
+
+  // Tampering ANY single request or identity component is rejected.
+  assert.equal(verifyEngineContextSignature({ method: 'GET', path: '/v1/charges', query: 'a=1&b=2', rawBody, headers: headersA, signingSecret: SIGNING_SECRET, nowSeconds: now }).error, 'context_signature_invalid');
+  assert.equal(verifyEngineContextSignature({ method: 'POST', path: '/v1/payment-links', query: 'a=1&b=2', rawBody, headers: headersA, signingSecret: SIGNING_SECRET, nowSeconds: now }).error, 'context_signature_invalid');
+  assert.equal(verifyEngineContextSignature({ method: 'POST', path: '/v1/charges', query: 'a=1&b=3', rawBody, headers: headersA, signingSecret: SIGNING_SECRET, nowSeconds: now }).error, 'context_signature_invalid');
+  assert.equal(verifyEngineContextSignature({ method: 'POST', path: '/v1/charges', query: 'a=1&b=2', rawBody: rawBody.replace('1500', '9999'), headers: headersA, signingSecret: SIGNING_SECRET, nowSeconds: now }).error, 'context_body_hash_mismatch');
+  for (const field of ['X-Atlas-User-Id', 'X-Atlas-Tenant-Id', 'X-Atlas-Organization-Id', 'X-Atlas-Role', 'X-Atlas-Product', 'X-Atlas-Context-Timestamp', 'X-Atlas-Context-Nonce']) {
+    const tampered = { ...headersA, [field]: field === 'X-Atlas-Context-Nonce' ? 'c'.repeat(32) : field === 'X-Atlas-Context-Timestamp' ? String(now + 1) : 'tampered' };
+    assert.equal(verifyEngineContextSignature({ method: 'POST', path: '/v1/charges', query: 'a=1&b=2', rawBody, headers: tampered, signingSecret: SIGNING_SECRET, nowSeconds: now }).error, 'context_signature_invalid');
+  }
+
+  // Expiration window check (past & future > 60s).
+  assert.equal(verifyEngineContextSignature({ method: 'POST', path: '/v1/charges', query: 'a=1&b=2', rawBody, headers: headersA, signingSecret: SIGNING_SECRET, nowSeconds: now + 61 }).error, 'context_signature_expired');
+  assert.equal(verifyEngineContextSignature({ method: 'POST', path: '/v1/charges', query: 'a=1&b=2', rawBody, headers: headersA, signingSecret: SIGNING_SECRET, nowSeconds: now - 61 }).error, 'context_signature_expired');
+
+  // Replay protection: invalid signature does NOT pollute replay store; valid replay is blocked.
+  const seenNonces = new Map();
+  const replayStore = {
+    consume(key, ttl) {
+      if (seenNonces.has(key)) return false;
+      seenNonces.set(key, ttl);
+      return true;
+    },
+  };
+  assert.equal(verifyEngineContextSignature({ method: 'POST', path: '/v1/charges', query: 'a=1&b=2', rawBody, headers: { ...headersA, 'X-Atlas-Context-Signature': 'v1=' + '0'.repeat(64) }, signingSecret: SIGNING_SECRET, nowSeconds: now, replayStore }).error, 'context_signature_invalid');
+  assert.equal(seenNonces.size, 0);
+
+  const firstAttempt = verifyEngineContextSignature({ method: 'POST', path: '/v1/charges', query: 'a=1&b=2', rawBody, headers: headersA, signingSecret: SIGNING_SECRET, nowSeconds: now, replayStore });
+  assert.equal(firstAttempt.ok, true);
+  assert.equal(seenNonces.get(`ten-1:${nonceA}`), 180);
+
+  const exactReplay = verifyEngineContextSignature({ method: 'POST', path: '/v1/charges', query: 'a=1&b=2', rawBody, headers: headersA, signingSecret: SIGNING_SECRET, nowSeconds: now, replayStore });
+  assert.equal(exactReplay.ok, false);
+  assert.equal(exactReplay.error, 'context_replay_detected');
+
+  // Financial idempotency preservation: retry with SAME Idempotency-Key and SAME body, fresh nonce, MUST pass!
+  const headersB = buildEngineContextHeaders(authz, {
+    method: 'POST',
+    path: '/v1/charges',
+    query: 'a=1&b=2',
+    rawBody,
+    product: 'pagarpix',
+    signingSecret: SIGNING_SECRET,
+    nowSeconds: now + 5,
+    nonce: nonceB,
+  });
+  const idempotentRetry = verifyEngineContextSignature({ method: 'POST', path: '/v1/charges', query: 'a=1&b=2', rawBody, headers: headersB, signingSecret: SIGNING_SECRET, nowSeconds: now + 5, replayStore });
+  assert.equal(idempotentRetry.ok, true);
+  assert.equal(idempotentRetry.context.nonce, nonceB);
 });

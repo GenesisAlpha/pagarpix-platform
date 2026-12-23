@@ -12,7 +12,7 @@
  *    via wildcards or in production.
  */
 
-import { createHmac } from 'node:crypto';
+import { createHash, createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
 
 const PRODUCTS = Object.freeze({
   depix: Object.freeze(['https://depix.center', 'https://www.depix.center']),
@@ -288,23 +288,196 @@ export async function authorizeRequest(req, { product, env = process.env, fetchI
   };
 }
 
-export function buildEngineContextHeaders(authz, { product, signingSecret = null, nowSeconds = Math.floor(Date.now() / 1000) } = {}) {
+const NONCE_RE = /^[a-f0-9]{32,64}$/;
+const SHA256_HEX_RE = /^[a-f0-9]{64}$/;
+const SIG_V1_RE = /^v1=([a-f0-9]{64})$/;
+const METHOD_RE = /^[A-Z]{3,10}$/;
+const DEFAULT_MAX_SKEW_SECONDS = 60;
+
+export function sha256Hex(rawBody = '') {
+  const input = typeof rawBody === 'string' || Buffer.isBuffer(rawBody) ? rawBody : String(rawBody ?? '');
+  return createHash('sha256').update(input).digest('hex');
+}
+
+export function canonicalizeQuery(rawQuery = '') {
+  if (typeof rawQuery !== 'string') return '';
+  const trimmed = rawQuery.startsWith('?') ? rawQuery.slice(1) : rawQuery;
+  if (!trimmed) return '';
+  const pairs = [...new URLSearchParams(trimmed).entries()];
+  pairs.sort(([ka, va], [kb, vb]) => (ka < kb ? -1 : ka > kb ? 1 : va < vb ? -1 : va > vb ? 1 : 0));
+  return pairs.map(([k, v]) => `${encodeURIComponent(k)}=${encodeURIComponent(v)}`).join('&');
+}
+
+function assertNoCrlf(value, label) {
+  if (typeof value !== 'string' || /[\r\n]/.test(value)) {
+    throw new Error(`invalid_signing_component:${label}`);
+  }
+}
+
+export function buildCanonicalSigningString({
+  method,
+  path,
+  query = '',
+  bodySha256,
+  product,
+  userId,
+  tenantId,
+  organizationId,
+  role,
+  timestamp,
+  nonce,
+}) {
+  const upperMethod = String(method ?? '').toUpperCase();
+  if (!METHOD_RE.test(upperMethod)) throw new Error('invalid_signing_component:method');
+  if (typeof path !== 'string' || !path.startsWith('/')) throw new Error('invalid_signing_component:path');
+  if (!SHA256_HEX_RE.test(String(bodySha256 ?? ''))) throw new Error('invalid_signing_component:bodySha256');
+  const canonQuery = canonicalizeQuery(query);
+  const parts = ['v1', upperMethod, path, canonQuery, String(bodySha256), String(product), String(userId), String(tenantId), String(organizationId), String(role), String(timestamp), String(nonce)];
+  for (let i = 0; i < parts.length; i += 1) assertNoCrlf(parts[i], String(i));
+  return parts.join('\n');
+}
+
+function safeEqualHex(a, b) {
+  if (typeof a !== 'string' || typeof b !== 'string' || a.length !== b.length) return false;
+  return timingSafeEqual(Buffer.from(a, 'hex'), Buffer.from(b, 'hex'));
+}
+
+function readHeaderCI(headers, name) {
+  if (!headers) return '';
+  if (typeof headers.get === 'function') return headers.get(name) ?? headers.get(name.toLowerCase()) ?? '';
+  const target = name.toLowerCase();
+  for (const [k, v] of Object.entries(headers)) {
+    if (k.toLowerCase() === target) return v == null ? '' : String(v);
+  }
+  return '';
+}
+
+export function buildEngineContextHeaders(
+  authz,
+  {
+    method,
+    path,
+    query = '',
+    rawBody = '',
+    product,
+    signingSecret = null,
+    nowSeconds = Math.floor(Date.now() / 1000),
+    nonce = randomBytes(16).toString('hex'),
+  } = {},
+) {
   if (typeof signingSecret !== 'string' || signingSecret.length < 32) {
     throw new Error('context_signing_secret_required');
   }
+  const upperMethod = String(method ?? '').toUpperCase();
+  if (!METHOD_RE.test(upperMethod)) throw new Error('invalid_signing_component:method');
+  if (typeof path !== 'string' || !path.startsWith('/')) throw new Error('invalid_signing_component:path');
+  if (typeof nonce !== 'string' || !NONCE_RE.test(nonce)) throw new Error('invalid_context_nonce');
+
   const ts = String(nowSeconds);
-  const headers = {
+  const resolvedProduct = String(product ?? authz.product);
+  const bodySha256 = sha256Hex(rawBody);
+  const canonical = buildCanonicalSigningString({
+    method: upperMethod,
+    path,
+    query,
+    bodySha256,
+    product: resolvedProduct,
+    userId: String(authz.userId),
+    tenantId: String(authz.tenantId),
+    organizationId: String(authz.organizationId),
+    role: String(authz.role),
+    timestamp: ts,
+    nonce,
+  });
+  const sig = createHmac('sha256', signingSecret).update(canonical).digest('hex');
+
+  return {
     'X-Atlas-User-Id': String(authz.userId),
     'X-Atlas-Tenant-Id': String(authz.tenantId),
     'X-Atlas-Organization-Id': String(authz.organizationId),
     'X-Atlas-Role': String(authz.role),
-    'X-Atlas-Product': String(product ?? authz.product),
+    'X-Atlas-Product': resolvedProduct,
     'X-Atlas-Context-Timestamp': ts,
+    'X-Atlas-Context-Nonce': nonce,
+    'X-Atlas-Body-Sha256': bodySha256,
+    'X-Atlas-Context-Signature': `v1=${sig}`,
   };
-  const payload = `${ts}.${headers['X-Atlas-Product']}.${headers['X-Atlas-User-Id']}.${headers['X-Atlas-Tenant-Id']}.${headers['X-Atlas-Organization-Id']}.${headers['X-Atlas-Role']}`;
-  const sig = createHmac('sha256', signingSecret).update(payload).digest('hex');
-  headers['X-Atlas-Context-Signature'] = `v1=${sig}`;
-  return headers;
+}
+
+export function verifyEngineContextSignature({
+  method,
+  path,
+  query = '',
+  rawBody = '',
+  headers,
+  signingSecret,
+  nowSeconds = Math.floor(Date.now() / 1000),
+  maxSkewSeconds = DEFAULT_MAX_SKEW_SECONDS,
+  replayStore = null,
+} = {}) {
+  if (typeof signingSecret !== 'string' || signingSecret.length < 32) {
+    return { ok: false, status: 503, error: 'context_signing_unconfigured' };
+  }
+  const userId = readHeaderCI(headers, 'x-atlas-user-id');
+  const tenantId = readHeaderCI(headers, 'x-atlas-tenant-id');
+  const organizationId = readHeaderCI(headers, 'x-atlas-organization-id');
+  const role = readHeaderCI(headers, 'x-atlas-role');
+  const product = readHeaderCI(headers, 'x-atlas-product');
+  const tsRaw = readHeaderCI(headers, 'x-atlas-context-timestamp');
+  const nonce = readHeaderCI(headers, 'x-atlas-context-nonce');
+  const claimedBodyHash = readHeaderCI(headers, 'x-atlas-body-sha256');
+  const sigHeader = readHeaderCI(headers, 'x-atlas-context-signature');
+
+  if (!userId || !tenantId || !organizationId || !role || !product || !/^\d{1,12}$/.test(tsRaw) || !NONCE_RE.test(nonce) || !SHA256_HEX_RE.test(claimedBodyHash)) {
+    return { ok: false, status: 401, error: 'context_headers_invalid' };
+  }
+  const sigMatch = SIG_V1_RE.exec(sigHeader);
+  if (!sigMatch) return { ok: false, status: 401, error: 'context_signature_invalid' };
+
+  const actualBodyHash = sha256Hex(rawBody);
+  if (!safeEqualHex(claimedBodyHash, actualBodyHash)) {
+    return { ok: false, status: 401, error: 'context_body_hash_mismatch' };
+  }
+
+  const ts = Number(tsRaw);
+  if (!Number.isSafeInteger(ts) || Math.abs(nowSeconds - ts) > maxSkewSeconds) {
+    return { ok: false, status: 401, error: 'context_signature_expired' };
+  }
+
+  let canonical;
+  try {
+    canonical = buildCanonicalSigningString({
+      method,
+      path,
+      query,
+      bodySha256: claimedBodyHash,
+      product,
+      userId,
+      tenantId,
+      organizationId,
+      role,
+      timestamp: tsRaw,
+      nonce,
+    });
+  } catch {
+    return { ok: false, status: 401, error: 'context_signature_invalid' };
+  }
+
+  const expectedSig = createHmac('sha256', signingSecret).update(canonical).digest('hex');
+  if (!safeEqualHex(sigMatch[1], expectedSig)) {
+    return { ok: false, status: 401, error: 'context_signature_invalid' };
+  }
+
+  // Consume nonce ONLY after HMAC passes so unauthenticated traffic cannot exhaust the replay store.
+  if (replayStore && typeof replayStore.consume === 'function') {
+    const fresh = replayStore.consume(`${tenantId}:${nonce}`, maxSkewSeconds * 3);
+    if (!fresh) return { ok: false, status: 401, error: 'context_replay_detected' };
+  }
+
+  return {
+    ok: true,
+    context: Object.freeze({ userId, tenantId, organizationId, role, product, timestamp: ts, nonce }),
+  };
 }
 
 export function sanitizePublicCheckout(raw) {
@@ -463,6 +636,7 @@ export function createEngineHandler({ product, env = process.env, fetchImpl = fe
           engineConfigured: Boolean(engineUrl),
           engineApiVersion: apiVersion,
           contextSigningConfigured: Boolean(signingSecret),
+          contextSignatureSpec: 'v1-request-bound',
           financialEnabled: Boolean(financialEnabled),
           authzRequired: true,
           capabilities: PRODUCT_CAPABILITIES[product],
@@ -559,15 +733,23 @@ export function createEngineHandler({ product, env = process.env, fetchImpl = fe
         }
         // Strictly strip client-supplied tenantId, organizationId, userId, role, provider, providerAccountId.
 
+        const rawBody = JSON.stringify(upstreamPayload);
         const upstreamRes = await fetchImpl(`${engineUrl}${routes.charge}`, {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
             Authorization: `Bearer ${engineToken}`,
             'Idempotency-Key': idemKey,
-            ...buildEngineContextHeaders(authz, { product, signingSecret }),
+            ...buildEngineContextHeaders(authz, {
+              method: 'POST',
+              path: routes.charge,
+              query: '',
+              rawBody,
+              product,
+              signingSecret,
+            }),
           },
-          body: JSON.stringify(upstreamPayload),
+          body: rawBody,
           redirect: 'error',
           signal: AbortSignal.timeout(10000),
         });
@@ -597,7 +779,14 @@ export function createEngineHandler({ product, env = process.env, fetchImpl = fe
           headers: {
             Accept: 'application/json',
             Authorization: `Bearer ${engineToken}`,
-            ...buildEngineContextHeaders(authz, { product, signingSecret }),
+            ...buildEngineContextHeaders(authz, {
+              method: 'GET',
+              path: routes.activity,
+              query: '',
+              rawBody: '',
+              product,
+              signingSecret,
+            }),
           },
           redirect: 'error',
           signal: AbortSignal.timeout(8000),
@@ -650,15 +839,23 @@ export function createEngineHandler({ product, env = process.env, fetchImpl = fe
             return json({ error: 'invalid_amount_minor' }, 400);
           }
         }
+        const rawBody = upstreamPayload ? JSON.stringify(upstreamPayload) : '';
         const upstreamRes = await fetchImpl(`${engineUrl}${routes.links}`, {
           method: req.method,
           headers: {
             Accept: 'application/json',
             ...(req.method === 'POST' ? { 'Content-Type': 'application/json' } : {}),
             Authorization: `Bearer ${engineToken}`,
-            ...buildEngineContextHeaders(authz, { product, signingSecret }),
+            ...buildEngineContextHeaders(authz, {
+              method: req.method,
+              path: routes.links,
+              query: '',
+              rawBody,
+              product,
+              signingSecret,
+            }),
           },
-          ...(upstreamPayload ? { body: JSON.stringify(upstreamPayload) } : {}),
+          ...(upstreamPayload ? { body: rawBody } : {}),
           redirect: 'error',
           signal: AbortSignal.timeout(8000),
         });
@@ -703,15 +900,23 @@ export function createEngineHandler({ product, env = process.env, fetchImpl = fe
           const label = typeof body.label === 'string' ? body.label.trim().slice(0, 80) : '';
           upstreamPayload = { network: 'liquid', address, mode: 'watch_only', ...(label ? { label } : {}) };
         }
+        const rawBody = upstreamPayload ? JSON.stringify(upstreamPayload) : '';
         const upstreamRes = await fetchImpl(`${engineUrl}${routes.wallets}`, {
           method: req.method,
           headers: {
             Accept: 'application/json',
             ...(req.method === 'POST' ? { 'Content-Type': 'application/json' } : {}),
             Authorization: `Bearer ${engineToken}`,
-            ...buildEngineContextHeaders(authz, { product, signingSecret }),
+            ...buildEngineContextHeaders(authz, {
+              method: req.method,
+              path: routes.wallets,
+              query: '',
+              rawBody,
+              product,
+              signingSecret,
+            }),
           },
-          ...(upstreamPayload ? { body: JSON.stringify(upstreamPayload) } : {}),
+          ...(upstreamPayload ? { body: rawBody } : {}),
           redirect: 'error',
           signal: AbortSignal.timeout(8000),
         });
