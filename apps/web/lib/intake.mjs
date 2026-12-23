@@ -1,5 +1,8 @@
 import {createHmac} from 'node:crypto';
+import {isAllowedOrigin} from './engine.mjs';
 const PRODUCTS={depix:['https://depix.center','https://www.depix.center'],atlaswallet:['https://atlaswallet.org','https://www.atlaswallet.org'],pagarpix:['https://pagarpix.org','https://www.pagarpix.org']};
+const ALLOWED_INTERESTS=new Set(['pagarpix','depix','atlaswallet']);
+const ALLOWED_PROGRAMS=new Set(['founding_merchant_2027','standard']);
 const json=(data,status=200)=>Response.json(data,{status,headers:{'Cache-Control':'no-store','X-Content-Type-Options':'nosniff'}});
 const string=(x,min,max)=>typeof x==='string'&&x.trim().length>=min&&x.trim().length<=max;
 const email=x=>string(x,3,254)&&/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(x.trim());
@@ -14,8 +17,8 @@ export function createIntakeHandler({product,env=process.env,fetchImpl=fetch}){
  return async req=>{
   try{
    const origin=new URL(req.url).origin;
-   if(!PRODUCTS[product].includes(origin))return json({error:'invalid_origin'},403);
-   if(req.method==='GET')return json({configured:!!endpoint,product});
+   if(!isAllowedOrigin(origin,product,env))return json({error:'invalid_origin'},403);
+   if(req.method==='GET')return json({configured:!!endpoint,product,program:'founding_merchant_2027',selectableProducts:['pagarpix','depix','atlaswallet']});
    if(req.method!=='POST')return json({error:'method_not_allowed'},405);
    if(!endpoint)return json({error:'intake_unavailable'},503);
    if(req.headers.get('origin')!==origin||req.headers.get('sec-fetch-site')==='cross-site')return json({error:'invalid_origin'},403);
@@ -24,8 +27,15 @@ export function createIntakeHandler({product,env=process.env,fetchImpl=fetch}){
    let p;try{p=JSON.parse(raw)}catch{return json({error:'invalid_request'},400)}
    if(!p||typeof p!=='object'||Array.isArray(p)||p.website||!uuid(p.requestId)||!string(p.name,2,120)||!email(p.email)||!string(p.company,2,120)||!allowedSegments.has(p.segment)||!allowedVolumes.has(p.volume)||p.contactPermission!==true)return json({error:'invalid_request'},400);
    if(p.phone!==undefined&&p.phone!==''&&!(typeof p.phone==='string'&&/^\+?[0-9 ()-]{8,22}$/.test(p.phone)))return json({error:'invalid_phone'},400);
-   // Product and tenant source are fixed server-side; no arbitrary pipeline, stage, role, provider, or tenant inputs.
-   const payload={external_id:'atlas-'+product+'-'+p.requestId,name:p.name.trim(),email:p.email.trim().toLowerCase(),company:p.company.trim(),segment:p.segment,estimated_monthly_volume:p.volume,source_product:product,contact_permission:'requested-business-contact',permission_version:'2026-12-20'};
+   let productsOfInterest=[product];
+   if(p.productsOfInterest!==undefined){
+    if(!Array.isArray(p.productsOfInterest)||p.productsOfInterest.length<1||p.productsOfInterest.length>3||!p.productsOfInterest.every(x=>typeof x==='string'&&ALLOWED_INTERESTS.has(x)))return json({error:'invalid_products'},400);
+    productsOfInterest=[...new Set(p.productsOfInterest)];
+   }
+   const program=p.program===undefined?'founding_merchant_2027':(typeof p.program==='string'&&ALLOWED_PROGRAMS.has(p.program)?p.program:null);
+   if(!program)return json({error:'invalid_program'},400);
+   // Product, program, commercial team, and tenant source are fixed/allowlisted server-side.
+   const payload={external_id:'atlas-'+product+'-'+p.requestId,name:p.name.trim(),email:p.email.trim().toLowerCase(),company:p.company.trim(),segment:p.segment,estimated_monthly_volume:p.volume,source_product:product,products_of_interest:productsOfInterest,program,commercial_team:'atlascore-founding-merchants',contact_permission:'requested-business-contact',permission_version:'2026-12-23'};
    if(p.phone)payload.phone=p.phone.trim();
    const body=JSON.stringify(payload);
    const signature=createHmac('sha256',secret).update(body).digest('hex');
@@ -33,7 +43,7 @@ export function createIntakeHandler({product,env=process.env,fetchImpl=fetch}){
    if(!r.ok)return json({error:r.status===429?'rate_limited':'crm_unavailable',retryWithSameRequestId:true},r.status===429?429:503);
    let result;try{result=await r.json()}catch{return json({error:'delivery_uncertain',retryWithSameRequestId:true},503)}
    if(!result?.data?.lead_id&&!result?.lead_id)return json({error:'delivery_uncertain',retryWithSameRequestId:true},503);
-   return json({status:'received',requestId:p.requestId},201);
+   return json({status:'received',requestId:p.requestId,program,productsOfInterest},201);
   }catch{return json({error:'temporarily_unavailable'},503)}
  };
 }
