@@ -1,3 +1,4 @@
+import {isAllowedOrigin} from './engine.mjs';
 const PRODUCTS = { depix: ['https://depix.center','https://www.depix.center'], atlaswallet: ['https://atlaswallet.org','https://www.atlaswallet.org'], pagarpix: ['https://pagarpix.org','https://www.pagarpix.org'] };
 const COOKIE='__Host-atlas_id';
 const TTL=1800;
@@ -41,7 +42,7 @@ export function createIdentityHandler({product,env=process.env,fetchImpl=fetch})
  return async req=>{
   try{
    const url=new URL(req.url);const action=url.searchParams.get('action')||'status';
-   if(!origins.includes(url.origin))return json({error:'invalid_origin'},403);
+   if(!isAllowedOrigin(url.origin,product,env))return json({error:'invalid_origin'},403);
    if(req.method==='GET'&&action==='status')return json({configured:!!cfg,signup:!!cfg?.openSignup,product,financialEnabled:false});
    if(!cfg)return json({error:'identity_unavailable'},503);
    if(req.method==='GET'&&action==='me'){

@@ -40,7 +40,7 @@ const empty=(symbol,title,copy,action='')=>'<div class="empty">'+sym(symbol)+'<s
 const action=(p,s,title,desc)=>'<a class="action" href="'+path(p)+'">'+sym(s)+'<strong>'+title+'</strong><small>'+desc+'</small></a>';
 
 let records=[],chat=[],identity='checking',engineState='checking',installPrompt=null,hiddenBalance=false;
-let orgSegment='PARTICULAR',orgRole='owner',darkTheme=false,checkoutBrand='pagarpix',selectedNetwork='liquid',addrCheckMsg='',psetStatusMsg='';
+let orgSegment='PARTICULAR',orgRole='owner',darkTheme=false,checkoutBrand='pagarpix',selectedNetwork='liquid',addrCheckMsg='',psetStatusMsg='',liveCapMsg='',liveActivityMsg='',liveLinksMsg='',liveCheckoutMsg='',liveWalletMsg='',engineCaps=null;
 const labels={draft:'Rascunho demo',cancelled:'Cancelado',expired:'Expirado',simulated_paid:'Pago simulado'};
 const names={collection:'Cobrança',link:'Link',transfer:'Transferência',conversion:'Conversão'};
 
@@ -87,7 +87,8 @@ function form(kind,receive=false,headingOverride=''){
 function activity(kind){
   const choices=brand!=='wallet'?'<div class="inline"><label for="filter">Filtrar por</label><select id="filter" class="chatinput"><option value="">Todos</option><option value="collection">Cobranças</option><option value="link">Links</option><option value="transfer">Transferências</option><option value="conversion">Conversões</option></select></div>':'';
   const rs=records.filter(r=>!kind||r.kind===kind);
-  return card('Atividade da sessão',choices+'<div class="rowlist" id="activity-list">'+(rs.length?rs.map(row).join(''):empty('≋','Nenhuma atividade','Nenhum registro real é consultado.'))+'</div>'+(records.length?button('Limpar simulações','clear','btn small ghost'):''));
+  const liveSync='<div class="inline sectiongap">'+button('Sincronizar atividade (Engine)','sync-activity','btn small secondary')+(brand!=='wallet'?button('Sincronizar links (Engine)','sync-links','btn small secondary'):'')+(brand!=='pagar'?button('Sincronizar carteiras (Engine)','sync-wallets','btn small secondary'):'')+'</div>'+(liveActivityMsg?'<p class="message sectiongap" role="status">'+esc(liveActivityMsg)+'</p>':'')+(liveLinksMsg?'<p class="message sectiongap" role="status">'+esc(liveLinksMsg)+'</p>':'')+(liveWalletMsg?'<p class="message sectiongap" role="status">'+esc(liveWalletMsg)+'</p>':'');
+  return card('Atividade da sessão',choices+liveSync+'<div class="rowlist" id="activity-list">'+(rs.length?rs.map(row).join(''):empty('≋','Nenhuma atividade','Nenhum registro real é consultado.'))+'</div>'+(records.length?button('Limpar simulações','clear','btn small ghost'):''));
 }
 function ecosystemLinks(){
   return '<div class="pathlinks productlinks">'+productLinks().map(item=>'<a href="'+esc(item.url)+'"'+(item.key===brand?' aria-current="page"':'')+'><span>'+sym('⌘')+'</span><span><strong>'+esc(item.name)+'</strong><small>'+esc(item.description)+'</small></span><span class="productarrow">'+(item.key===brand?'Atual':'↗')+'</span></a>').join('')+'</div>';
@@ -121,7 +122,7 @@ function multichainPanel(){
 }
 function checkoutPreviewCard(){
   const titles={pagarpix:'PagarPiX Checkout',depix:'DePiX.Center Checkout',whitelabel:'White-Label Loja Exemplo'};
-  return card('Checkout Multi-Brand (neutro · distinto de XPAY)','<div class="inline sectiongap">'+[['pagarpix','PagarPiX'],['depix','DePiX'],['whitelabel','White-Label']].map(([k,v])=>'<button type="button" class="chip" data-checkout-brand="'+k+'" aria-pressed="'+String(checkoutBrand===k)+'">'+v+'</button>').join('')+'</div><div class="checkout-mock sectiongap"><div class="brandline"><strong>'+titles[checkoutBrand]+'</strong><span class="state warn">Sandbox / Demo</span></div><div class="dialog-value">R$ 125,00</div><small class="muted">Pedido #DEMO-1042 · projeção pública mínima (sem id interno, provider ou providerChargeId).</small><div class="notice">QR Code e copia-e-cola reais permanecem desligados até o fecho do Gate MVP 1.</div></div>');
+  return card('Checkout Multi-Brand (neutro · distinto de XPAY)','<div class="inline sectiongap">'+[['pagarpix','PagarPiX'],['depix','DePiX'],['whitelabel','White-Label']].map(([k,v])=>'<button type="button" class="chip" data-checkout-brand="'+k+'" aria-pressed="'+String(checkoutBrand===k)+'">'+v+'</button>').join('')+'</div><div class="checkout-mock sectiongap"><div class="brandline"><strong>'+titles[checkoutBrand]+'</strong><span class="state warn">Sandbox / Demo</span></div><div class="dialog-value">R$ 125,00</div><small class="muted">Pedido #DEMO-1042 · projeção pública mínima (sem id interno, provider ou providerChargeId).</small><div class="notice">QR Code e copia-e-cola reais permanecem desligados até o fecho do Gate MVP 1.</div><form class="form sectiongap" id="checkout-lookup-form"><label>Consultar sessão real (token <code>chk_...</code>)<input name="checkoutToken" placeholder="chk_0000..." autocomplete="off" spellcheck="false"></label><button class="btn secondary" type="submit">Consultar BFF</button><p class="message" role="status">'+esc(liveCheckoutMsg)+'</p></form></div>');
 }
 function integrations(){
   return '<div class="grid columns">'+card('Merchant Charging API v1.0','<p>Contrato partilhado por PagarPiX e DePiX com credenciais isoladas por loja e outbox transacional de webhooks assinados.</p><div class="sectiongap pathlinks"><a href="https://github.com/AtlasGlobal-Tech/atlascore-docs"><span>Contratos congelados v1.0 (atlascore-docs)</span> ↗</a></div><pre class="code sectiongap">POST /v1/charges\nIdempotency-Key · amountMinor (int)\ncurrency: BRL · brandSlug: pagarpix | depix\n\nGET /v1/checkout-sessions/:token\nProjeção pública neutra (sem providerChargeId)\n\nWebhook Outbox Assinado:\nX-Atlas-Timestamp · X-Atlas-Signature: v1=HMAC-SHA256</pre><div class="notice sectiongap">Contrato de referência. Chaves de merchant ficam exclusivamente no backend.</div>')+checkoutPreviewCard()+'</div>';
@@ -238,6 +239,9 @@ document.addEventListener('click',e=>{
   if(action==='use-model'){try{const r=useFixedModel(records.find(r=>r.id===id),'demo-'+crypto.randomUUID());records.unshift(r);render();preview(r.id)}catch(error){showModal('Modelo indisponível','<p>'+esc(error.message)+'</p>')}}
   if(action==='settle'||action==='cancel'){try{records=records.map(r=>r.id===id?(action==='settle'?simulateSettlement(r):cancelDraft(r)):r);render()}catch(error){showModal('Ação indisponível','<p>'+esc(error.message)+'</p>')}}
   if(action==='clear'){records=[];render()}
+  if(action==='sync-activity')void syncBffList('activity');
+  if(action==='sync-links')void syncBffList('links');
+  if(action==='sync-wallets')void syncBffList('wallets');
 });
 document.addEventListener('change',e=>{
   if(e.target.id==='org-segment'){orgSegment=e.target.value;render();return}
@@ -249,6 +253,11 @@ document.addEventListener('change',e=>{
 });
 document.addEventListener('submit',e=>{
   if(e.target.id==='chat-form'){e.preventDefault();ask(new FormData(e.target).get('question'));return}
+  if(e.target.id==='checkout-lookup-form'){
+    e.preventDefault();
+    const token=String(new FormData(e.target).get('checkoutToken')||'').trim();
+    void lookupCheckout(token);return;
+  }
   if(e.target.id==='liquid-addr-form'){
     e.preventDefault();
     const addr=String(new FormData(e.target).get('liquidAddress')||'').trim();
@@ -277,12 +286,45 @@ document.addEventListener('submit',e=>{
 addEventListener('hashchange',()=>{render({keepFocus:true});if(typeof scrollTo==='function')scrollTo(0,0)});
 addEventListener('beforeinstallprompt',e=>{e.preventDefault();installPrompt=e});
 addEventListener('appinstalled',()=>{installPrompt=null});
+async function describeBffError(r){
+  const d=await r.json().catch(()=>({}));
+  const code=d?.error||'engine_unavailable';
+  if(r.status===401||code==='unauthenticated')return 'Sessão Atlas ID necessária (HTTP 401).';
+  if(r.status===403)return 'Acesso negado pela política de organização/papel ('+code+').';
+  if(r.status===501||code==='engine_endpoint_not_available')return 'Endpoint ainda não publicado no Engine (HTTP 501 · sem dados simulados).';
+  if(r.status===503||code==='financial_operations_disabled')return 'Operações desativadas ou Engine indisponível ('+code+').';
+  return 'Resposta BFF: '+code+' (HTTP '+r.status+').';
+}
+async function syncBffList(kind){
+  const setMsg=msg=>{if(kind==='activity')liveActivityMsg=msg;else if(kind==='links')liveLinksMsg=msg;else liveWalletMsg=msg;};
+  setMsg('Consultando /api/engine?action='+kind+'...');render();
+  try{
+    const r=await fetch('/api/engine?action='+kind,{cache:'no-store',credentials:'same-origin'});
+    if(!r.ok){setMsg(await describeBffError(r));}
+    else{const d=await r.json().catch(()=>({}));const n=Array.isArray(d?.items)?d.items.length:0;setMsg('Engine respondeu '+n+' registro(s) sanitizado(s).');}
+  }catch{setMsg('Falha de rede ao consultar BFF.');}
+  render();
+}
+async function lookupCheckout(token){
+  if(!/^chk_[a-f0-9]{64}$/.test(token)){liveCheckoutMsg='Token inválido (esperado chk_ + 64 hex).';render();return;}
+  liveCheckoutMsg='Consultando checkout sanitizado...';render();
+  try{
+    const r=await fetch('/api/engine?action=checkout&token='+encodeURIComponent(token),{cache:'no-store',credentials:'same-origin'});
+    if(!r.ok){liveCheckoutMsg=await describeBffError(r);}
+    else{const d=await r.json().catch(()=>({}));liveCheckoutMsg='Checkout '+String(d?.status||'pending')+' · '+String(d?.mode||'sandbox')+' · '+(Number.isSafeInteger(d?.amountMinor)?money(d.amountMinor):'valor indisponível')+' (sanitizado).';}
+  }catch{liveCheckoutMsg='Falha de rede ao consultar checkout.';}
+  render();
+}
 async function checkEngine(){
   try{
-    const r=await fetch('/api/engine?action=health',{cache:'no-store',credentials:'same-origin'});
-    if(r.status===403){engineState='preview_origin';}
-    else if(!r.ok){engineState='unreachable';}
-    else{const d=await r.json();engineState=d?.status==='ok'?'ok':'degraded';}
+    const [hRes,cRes]=await Promise.all([
+      fetch('/api/engine?action=health',{cache:'no-store',credentials:'same-origin'}),
+      fetch('/api/engine?action=capabilities',{cache:'no-store',credentials:'same-origin'}),
+    ]);
+    if(cRes.ok){engineCaps=await cRes.json().catch(()=>null);liveCapMsg=engineCaps?.authzRequired?'Autorização BFF ativa':'';}
+    if(hRes.status===403){engineState='preview_origin';}
+    else if(!hRes.ok){engineState='unreachable';}
+    else{const d=await hRes.json();engineState=d?.status==='ok'?'ok':'degraded';}
   }catch{engineState='unreachable';}
   const el=document.getElementById('engine-label');
   if(el){el.textContent=formatEngineStatusBadge(engineState);el.className='engine-pill '+(engineState==='ok'?'ok':engineState==='degraded'||engineState==='unreachable'?'warn':'');}
