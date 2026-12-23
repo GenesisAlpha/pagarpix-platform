@@ -19,3 +19,4 @@ for (const f of ['app-v2.js','app-v2.css','app-model.mjs']) await copyFile(f,'di
 await mkdir('dist/app',{recursive:true});
 await copyFile('app.html','dist/app/index.html');
 for(const f of ['manifest.webmanifest','sw.js','offline.html']) await copyFile(f,'dist/app/'+f);
+await cp('shared','dist/shared',{recursive:true});

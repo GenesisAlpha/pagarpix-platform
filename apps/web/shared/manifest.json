@@ -1,0 +1,34 @@
+{
+    "schemaVersion":  "1.1",
+    "version":  "1.1.0",
+    "canonicalRef":  "AtlasGlobal-Tech/atlascore-docs@contracts/v1/shared-modules-manifest.v1.1.0.json",
+    "program":  "AC-EXEC-001 / MVP 1A Provider-first",
+    "updatedAt":  "2026-12-22",
+    "policy":  "Controlled mirroring during incremental B-\u003eC migration. CI verifies exact SHA-256 match against this v1.1.0 manifest.",
+    "modules":  {
+                    "app-shell.mjs":  {
+                                          "sha256":  "6fffbb18243e9fe995e5e7557b5589fc757de6cbfc50e8732573af23257962c1",
+                                          "bytes":  6133
+                                      },
+                    "bff-guard.mjs":  {
+                                          "sha256":  "9bc6f018cec934efba8777aa88d17df816eb59e40f01bb6d9fc2cb61999ae034",
+                                          "bytes":  2487
+                                      },
+                    "headless-controllers.mjs":  {
+                                                     "sha256":  "6aa33d1db7f8b68890bec532f0f2427f39c6171a2e45e6e32fb8eab512c33e82",
+                                                     "bytes":  9066
+                                                 },
+                    "sdk.mjs":  {
+                                    "sha256":  "ca6bedfd7a1fe5297bcaaf97b139212a65c9db07bc39fb384548602303a01731",
+                                    "bytes":  7951
+                                },
+                    "tokens.mjs":  {
+                                       "sha256":  "21badd4cb97ae5e03680cbe58d45d5b03dc1d76eb981ee7a08ec326f6c694fee",
+                                       "bytes":  4553
+                                   },
+                    "visual-adapters.mjs":  {
+                                                "sha256":  "a50a4eb918ac7a2d4c7063cbe38f24e0e5210300055b60b17da9eed6f7e71ec0",
+                                                "bytes":  6052
+                                            }
+                }
+}
