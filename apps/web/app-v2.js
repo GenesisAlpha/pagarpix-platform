@@ -1,22 +1,21 @@
 import {money,cents,createDraft,visibleStatus,simulateSettlement,cancelDraft,useFixedModel,guide,productLinks} from './app-model.mjs';
 import {getBrandTokens} from './shared/tokens.mjs';
 import {FINANCIAL_ACTION_SEPARATION,createActionFlowController,createWalletSelectorController,createConversionController} from './shared/headless-controllers.mjs';
-import {createVisualEngineRegistry,detectBrowserMotionEnv,attachMagicBentoSpotlight,createSignalOrb} from './shared/visual-adapters.mjs';
+import {attachMagicBentoSpotlight} from './shared/visual-adapters.mjs';
+import {createSignalOrb} from './signal-orb.js';
 import {validateLiquidAddress,createMultichainNetworkRegistry,WalletWatchOnlyPsetClient,ConciergeClient} from './shared/sdk.mjs';
-import {CAPABILITY_TIERS,PRODUCT_CAPABILITY_MATRIX,ACCOUNT_SEGMENTS,ORG_ROLES,CONCIERGE_LAYERS,createDemoOrgContext,formatIdentityBadge,formatEngineStatusBadge} from './shared/app-shell.mjs';
-import {evaluateFinancialGate} from './shared/bff-guard.mjs';
+import {ACCOUNT_SEGMENTS,ORG_ROLES,createDemoOrgContext,formatIdentityBadge} from './shared/app-shell.mjs';
 
 const brand=document.documentElement.dataset.brand;
 const info={
-  pagar:{name:'PagarPix',home:'Visão geral',tag:'Negócios e pagamentos',nav:[['inicio','Início','⌂'],['receber','Receber','↙'],['cobrancas','Cobrar','＋'],['enviar','Enviar','→'],['transferir','Transferir','↗'],['links','Links','◎'],['atividade','Atividade','≋'],['negocio','Loja / Negócio','⌘'],['integracoes','Integrações','⟷'],['assistente','Concierge','✦'],['configuracoes','Configurações','⚙']],mobile:['inicio','cobrancas','links','atividade','mais']},
-  depix:{name:'DePiX.Center',home:'Visão geral',tag:'Pix, DePiX e Liquid',nav:[['inicio','Início','⌂'],['converter','Converter','⇄'],['receber','Receber','↙'],['cobrancas','Cobrar','＋'],['transferir','Transferir','↗'],['links','Links','◎'],['carteira','Carteira','▤'],['ativos','Ativos','◈'],['transacoes','Transações','≋'],['extrato','Extrato','≡'],['negocio','Loja / Negócio','⌘'],['integracoes','Integrações','⟷'],['assistente','Concierge','✦'],['configuracoes','Configurações','⚙']],mobile:['inicio','converter','cobrancas','carteira','mais']},
-  wallet:{name:'AtlasWallet',home:'Minha carteira',tag:'Carteira digital',nav:[['inicio','Carteira','⌂'],['ativos','Ativos','◈'],['receber','Receber','↙'],['enviar','Enviar','↗'],['atividade','Atividade','≋'],['aplicacoes','Aplicações','⌘'],['assistente','Concierge','✦'],['configuracoes','Configurações','⚙']],mobile:['inicio','ativos','receber','atividade','mais']}
+  pagar:{key:'pagar',name:'PagarPix',home:'Visão geral',tag:'Negócios e pagamentos',nav:[['inicio','Início','⌂'],['receber','Receber','↙'],['cobrancas','Cobrar','＋'],['enviar','Enviar','→'],['transferir','Transferir','↗'],['links','Links','◎'],['atividade','Atividade','≋'],['negocio','Loja / Negócio','⌘'],['integracoes','Integrações','⟷'],['assistente','Concierge','✦'],['configuracoes','Configurações','⚙']],mobile:['inicio','cobrancas','links','atividade','mais']},
+  depix:{key:'depix',name:'DePiX.Center',home:'Visão geral',tag:'Pix, DePiX e Liquid',nav:[['inicio','Início','⌂'],['converter','Converter','⇄'],['receber','Receber','↙'],['cobrancas','Cobrar','＋'],['transferir','Transferir','↗'],['links','Links','◎'],['carteira','Carteira','▤'],['ativos','Ativos','◈'],['transacoes','Transações','≋'],['extrato','Extrato','≡'],['negocio','Loja / Negócio','⌘'],['integracoes','Integrações','⟷'],['assistente','Concierge','✦'],['configuracoes','Configurações','⚙']],mobile:['inicio','converter','cobrancas','carteira','mais']},
+  wallet:{key:'wallet',name:'AtlasWallet',home:'Minha carteira',tag:'Carteira digital',nav:[['inicio','Carteira','⌂'],['ativos','Ativos','◈'],['receber','Receber','↙'],['enviar','Enviar','↗'],['atividade','Atividade','≋'],['aplicacoes','Aplicações','⌘'],['assistente','Concierge','✦'],['configuracoes','Configurações','⚙']],mobile:['inicio','ativos','receber','atividade','mais']}
 }[brand];
 if(!info)throw Error('Unknown brand');
 document.body.dataset.brand=brand;
 
 const tokens=getBrandTokens(brand);
-const visualRegistry=createVisualEngineRegistry();
 const multichain=createMultichainNetworkRegistry();
 const conciergeSdk=new ConciergeClient({authenticatedTenantId:'demo-org-001'});
 const walletSdk=new WalletWatchOnlyPsetClient({authenticatedTenantId:'demo-org-001',network:'liquid-mainnet'});
@@ -24,7 +23,6 @@ const actionCtrl=createActionFlowController({initialAction:'receber',financialEn
 const walletCtrl=createWalletSelectorController({initialMode:'watch_only',addressValidator:a=>validateLiquidAddress(a,'liquid-mainnet')});
 const conversionCtrl=createConversionController({feeBps:200,fixedFeeCents:99n});
 
-const FINANCIAL_GATE=evaluateFinancialGate({globalFinancialEnabled:false,allowlistedTenants:['demo-org-001'],tenantId:'demo-org-001',authenticated:true,accessGranted:true});
 const root=document.getElementById('app');
 const esc=v=>String(v??'').replace(/[&<>"']/g,s=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[s]));
 const paths={'⌂':'<path d="m3 10 9-7 9 7v10h-6v-6H9v6H3z"/>','＋':'<path d="M12 5v14M5 12h14"/>','↙':'<path d="M18 6 6 18m9 0H6V9"/>','↗':'<path d="M6 18 18 6M9 6h9v9"/>','→':'<path d="M5 12h14m-6-6 6 6-6 6"/>','◎':'<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3"/>','≋':'<path d="M3 5h18M3 12h18M3 19h18"/>','⟷':'<path d="M3 8h18m-5-5 5 5-5 5M21 16H3m5-5-5 5 5 5"/>','⇄':'<path d="M3 8h18l-4-4m4 12H3l4 4"/>','✦':'<path d="M12 2 9 9l-7 3 7 3 3 7 3-7 7-3-7-3z"/>','⚙':'<circle cx="12" cy="12" r="3"/><path d="m12 2 2 3 4 1 1 4 3 2-3 2-1 4-4 1-2 3-2-3-4-1-1-4-3-2 3-2 1-4 4-1z"/>','▤':'<rect x="3" y="5" width="18" height="14" rx="3"/><path d="M3 9h18m-7 4h7"/>','◈':'<path d="m12 2 10 10-10 10L2 12zM8 12l4-4 4 4-4 4z"/>','≡':'<path d="M5 6h14M5 12h14M5 18h14"/>','⌘':'<rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/>','···':'<circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/>'};
@@ -39,13 +37,12 @@ const card=(title,content,more='')=>'<section class="card"><div class="cardhead"
 const empty=(symbol,title,copy,action='')=>'<div class="empty">'+sym(symbol)+'<strong>'+title+'</strong><p>'+copy+'</p>'+action+'</div>';
 const action=(p,s,title,desc)=>'<a class="action" href="'+path(p)+'">'+sym(s)+'<strong>'+title+'</strong><small>'+desc+'</small></a>';
 
-let records=[],chat=[],identity='checking',engineState='checking',installPrompt=null,hiddenBalance=false;
-let orgSegment='PARTICULAR',orgRole='owner',darkTheme=false,checkoutBrand='pagarpix',selectedNetwork='liquid',addrCheckMsg='',psetStatusMsg='',liveCapMsg='',liveActivityMsg='',liveLinksMsg='',liveCheckoutMsg='',liveWalletMsg='',engineCaps=null;
-const labels={draft:'Rascunho demo',cancelled:'Cancelado',expired:'Expirado',simulated_paid:'Pago simulado'};
+let records=[],chat=[],identity='checking',installPrompt=null,hiddenBalance=false,orbInstance=null,orbState='idle',orbTimer=0;
+let orgSegment='PARTICULAR',orgRole='owner',darkTheme=false,checkoutBrand='pagarpix',selectedNetwork='liquid',addrCheckMsg='',psetStatusMsg='',liveActivityMsg='',liveLinksMsg='',liveCheckoutMsg='',liveWalletMsg='';
+const labels={draft:'Rascunho',cancelled:'Cancelado',expired:'Expirado',simulated_paid:'Pago simulado'};
 const names={collection:'Cobrança',link:'Link',transfer:'Transferência',conversion:'Conversão'};
 
 function orgCtx(){return createDemoOrgContext({brand,segment:orgSegment,role:orgRole});}
-function visualSlotInfo(){return visualRegistry.resolveSlot({slot:'hero',...detectBrowserMotionEnv()});}
 function row(r){
   const status=visibleStatus(r),lab=labels[status];
   return '<div class="row">'+sym(r.kind==='link'?'◎':r.kind==='transfer'?'↗':r.kind==='conversion'?'⇄':'↙')+'<div class="details"><strong>'+esc(r.title)+'</strong><small>'+names[r.kind]+(r.kind==='link'?' · '+(r.mode==='fixed'?'Fixo':'Temporário'):'')+'</small></div><div class="value"><strong>'+money(r.amount)+'</strong><span class="state '+(status==='simulated_paid'?'ok':'')+'">'+lab+'</span></div>'+button('Ver','preview','btn small',r.id)+'</div>';
@@ -55,39 +52,59 @@ function recent(kind){
   return rs.length?'<div class="rowlist">'+rs.map(row).join('')+'</div>':empty('≋','Nenhum registro nesta sessão','Os rascunhos e estados simulados aparecerão aqui.');
 }
 const contactButtons=()=>'<div class="inline sectiongap"><a class="btn secondary" href="https://wa.me/5562994432321?text='+encodeURIComponent('Olá! Gostaria de falar com a equipe '+info.name+'.')+'" target="_blank" rel="noopener noreferrer">WhatsApp · Brasil</a><a class="btn secondary" href="https://wa.me/351927436973?text='+encodeURIComponent('Olá! Gostaria de falar com a equipe '+info.name+'.')+'" target="_blank" rel="noopener noreferrer">WhatsApp · Portugal</a></div>';
-const conciergeCard=()=>'<div id="signal-orb-container" class="card concierge bento-card bento-side"></div>';
+const conciergeCard=()=>'<div id="signal-orb-container"></div>';
+function orbStateText(){return {idle:'Disponível',listening:'Ouvindo',thinking:'Preparando resposta',responding:'Respondendo','dlp-blocked':'Mensagem não permitida'}[orbState]||'Disponível';}
+function setOrbState(s){orbState=s;orbInstance?.setState(s);const label=document.getElementById('concierge-state');if(label){label.textContent=orbStateText();label.className='state '+(s==='responding'?'ok':s==='dlp-blocked'?'warn':'');}}
+function scheduleOrbIdle(){clearTimeout(orbTimer);orbTimer=setTimeout(()=>setOrbState('idle'),3200);}
+function mountConcierge(){
+ orbInstance?.destroy();orbInstance=null;
+ const inlineSlot=root.querySelector?.('#signal-orb-inline');
+ if(inlineSlot){const inlineOrb=createSignalOrb({brand,state:orbState,onClick:()=>{location.hash='assistente'}});orbInstance=inlineOrb;inlineSlot.append(inlineOrb.element);return;}
+ const slot=root.querySelector?.('#signal-orb-container');if(!slot)return;
+ const card=document.createElement('section');card.className='card concierge bento-card bento-side';card.setAttribute('aria-label','Concierge Elisa');
+ const head=document.createElement('div');head.className='concierge-head';head.innerHTML='<h2>Concierge Elisa</h2><span class="state '+(orbState==='responding'?'ok':orbState==='dlp-blocked'?'warn':'')+'" id="concierge-state" role="status">'+orbStateText()+'</span>';
+ const visual=document.createElement('div');visual.className='concierge-visual';
+ const orb=createSignalOrb({brand,state:orbState,onClick:()=>{location.hash='assistente'}});
+ orbInstance=orb;
+ const copy=document.createElement('p');copy.className='concierge-copy';copy.textContent='Orientação imediata sobre '+info.name+', sem sair da aplicação.';
+ visual.append(orb.element,copy);
+ const cta=document.createElement('a');cta.className='btn primary concierge-cta';cta.href=path('assistente');cta.textContent='Abrir assistente';
+ card.append(head,visual,cta);slot.replaceWith(card);
+}
 function balance(){
   const label=brand==='pagar'?'Saldo disponível':brand==='wallet'?'Saldo total':'Saldo de ativos';
-  return '<section class="card balance bento-card bento-wide"><div class="balance-top"><span>'+label+'</span>'+rail(brand==='pagar'?'Real brasileiro':brand==='wallet'?'Liquid Network':'Real brasileiro',brand==='wallet'?'Liquid':'BRL',brand==='wallet')+'</div><div><strong class="balance-value" id="balance">'+(hiddenBalance?'••••':'—')+'</strong><small>Nenhum saldo financeiro consultado · financialEnabled: false</small></div>'+button(hiddenBalance?'Mostrar saldo':'Ocultar saldo','privacy','btn small secondary')+'</section>';
+  return '<section class="card balance bento-card bento-wide"><div class="balance-top"><span>'+label+'</span>'+rail(brand==='pagar'?'Real brasileiro':brand==='wallet'?'Liquid Network':'Real brasileiro',brand==='wallet'?'Liquid':'BRL',brand==='wallet')+'</div><div><strong class="balance-value" id="balance">'+(hiddenBalance?'••••':'—')+'</strong><small>Nenhuma carteira conectada · operações financeiras indisponíveis na demonstração</small></div>'+button(hiddenBalance?'Mostrar saldo':'Ocultar saldo','privacy','btn small secondary')+'</section>';
 }
+const AVAILABILITY={
+  wallet:[['ok','Sessão Atlas ID','Acesse pelo canal oficial do ecossistema.'],['ok','Carteira e ativos','Explore o acompanhamento dos seus ativos na rede Liquid.'],['soon','Recebimento e envio','Serão habilitados após a aprovação do seu acesso.'],['soon','Mais redes','Bitcoin, Lightning e outras redes em preparação.']],
+  depix:[['ok','Sessão Atlas ID','Acesse pelo canal oficial do ecossistema.'],['ok','Simulador de conversão','Compare direções e taxas ilustrativas.'],['soon','Conversão operacional','Será habilitada após a aprovação do seu acesso.'],['soon','Carteira conectada','Integração com carteiras Liquid em preparação.']],
+  pagar:[['ok','Sessão Atlas ID','Acesse pelo canal oficial do ecossistema.'],['ok','Cobranças e links','Estruture cobranças e modelos de pagamento.'],['soon','Cobranças reais','Serão habilitadas após a aprovação do seu negócio.'],['soon','API e automação','Integrações para desenvolvedores em preparação.']]
+};
 function capabilityStrip(){
-  const items=PRODUCT_CAPABILITY_MATRIX[brand]||[];
-  return '<section aria-label="Estado de capacidades do produto"><div class="cap-strip">'+items.map(it=>{
-    const meta=CAPABILITY_TIERS[it.tier];
-    return '<div class="cap-item bento-card"><div class="cap-top"><strong>'+esc(it.label)+'</strong><span class="state '+esc(meta.tone)+'">'+esc(meta.label)+'</span></div><small>'+esc(it.desc)+'</small></div>';
-  }).join('')+'</div></section>';
+  const items=AVAILABILITY[brand]||[];
+  return '<section aria-label="Disponibilidade de recursos"><div class="cap-strip">'+items.map(it=>'<div class="cap-item bento-card"><div class="cap-top"><strong>'+esc(it[1])+'</strong><span class="state '+(it[0]==='ok'?'ok':'reserved')+'">'+(it[0]==='ok'?'Disponível':'Em breve')+'</span></div><small>'+esc(it[2])+'</small></div>').join('')+'</div></section>';
 }
 function stats(){
   const count=k=>records.filter(r=>r.kind===k).length;
-  return '<div class="stats">'+[['Cobranças',count('collection')],['Links',count('link')],['Confirmações demo',records.filter(r=>r.status==='simulated_paid').length]].map(([t,n])=>'<div class="card stat"><small>'+t+'</small><strong>'+n+'</strong></div>').join('')+'</div>';
+  return '<div class="stats">'+[['Cobranças',count('collection')],['Links',count('link')],['Confirmações simuladas',records.filter(r=>r.status==='simulated_paid').length]].map(([t,n])=>'<div class="card stat"><small>'+t+'</small><strong>'+n+'</strong></div>').join('')+'</div>';
 }
 function actionSeparatorTabs(current){
   if(brand!=='pagar')return '';
   const items=[['receber','Receber'],['cobrancas','Cobrar'],['enviar','Enviar'],['transferir','Transferir']];
-  return '<div class="action-tabs" role="tablist" aria-label="Separação de fluxos financeiros">'+items.map(([route,label])=>'<a class="action-tab" role="tab" href="'+path(route)+'" aria-selected="'+String(current===route)+'">'+label+'</a>').join('')+'</div>';
+  return '<div class="action-tabs" role="tablist" aria-label="Operações">'+items.map(([route,label])=>'<a class="action-tab" role="tab" href="'+path(route)+'" aria-selected="'+String(current===route)+'">'+label+'</a>').join('')+'</div>';
 }
 function form(kind,receive=false,headingOverride=''){
   const isLink=kind==='link',isTransfer=kind==='transfer',isConv=kind==='conversion';
   const title=headingOverride||(isLink?'Criar modelo de link':isTransfer?'Preparar transferência':isConv?'Simular conversão':receive?'Receber por Pix':'Criar cobrança Pix');
   const choices=isTransfer?['Conta de teste (sem destino real)']:isConv?['Pix → DePiX','DePiX → Pix']:['Venda de produto','Prestação de serviço','Pedido de teste','Recebimento avulso'];
   const conv=isConv?conversionCtrl.getState():null;
-  const calcPreview=isConv?'<div class="calc-box" aria-live="polite"><div class="calc-row"><span>Direção ativa</span><strong>'+esc(conv.fromAsset+' → '+conv.toAsset)+'</strong></div><div class="calc-row"><span>Taxa ilustrativa (demo, BigInt)</span><strong>'+(conv.feeFormatted||'R$ 0,99 + 2,00%')+'</strong></div><div class="calc-row"><span>Líquido estimado (não vinculante)</span><strong>'+(conv.netFormatted||'Informe um valor')+'</strong></div><div class="inline">'+button('Inverter direção','swap-conv','btn small secondary')+'</div></div><div class="tracker"><div class="step active"><strong>1. Rascunho</strong><span>Cálculo inteiro BigInt</span></div><div class="step"><strong>2. Liquidação</strong><span>Bloqueada (demo)</span></div><div class="step"><strong>3. Reconciliação</strong><span>Dual webhook + LWK</span></div></div>':'';
+  const calcPreview=isConv?'<div class="calc-box" aria-live="polite"><div class="calc-row"><span>Direção ativa</span><strong>'+esc(conv.fromAsset+' → '+conv.toAsset)+'</strong></div><div class="calc-row"><span>Taxa ilustrativa</span><strong>'+(conv.feeFormatted||'R$ 0,99 + 2,00%')+'</strong></div><div class="calc-row"><span>Líquido estimado (não vinculante)</span><strong>'+(conv.netFormatted||'Informe um valor')+'</strong></div><div class="inline">'+button('Inverter direção','swap-conv','btn small secondary')+'</div></div><div class="tracker"><div class="step active"><strong>1. Rascunho</strong><span>Cálculo exato em centavos</span></div><div class="step"><strong>2. Liquidação</strong><span>Após a ativação</span></div><div class="step"><strong>3. Reconciliação</strong><span>Conciliação automática</span></div></div>':'';
   return card(title,'<form class="form" id="draft-form" data-kind="'+kind+'"><div class="inline">'+(isConv?rail('Pix','BRL')+rail('DePiX','Liquid',true):rail('Pix','BRL'))+'</div><label>Valor demonstrativo<div class="amountbox"><span>R$</span><input name="amount" id="amount-input" inputmode="decimal" required maxlength="8" placeholder="0,00" autocomplete="off"></div></label><div class="inline">'+['10','25','50','100'].map(x=>'<button type="button" class="chip" data-amount="'+x+'">R$ '+x+'</button>').join('')+'</div>'+calcPreview+'<label>'+(isConv?'Direção':'Finalidade')+'<select name="title">'+choices.map(x=>'<option>'+x+'</option>').join('')+'</select></label>'+(isLink?'<label>Tipo de link<select name="mode" id="link-mode"><option value="temporary">Temporário · expira</option><option value="fixed">Fixo · modelo reutilizável</option></select></label><label id="expiry">Validade demonstrativa<select name="hours"><option value="1">1 hora</option><option value="24" selected>24 horas</option><option value="168">7 dias</option></select></label>':'')+'<div class="notice">'+(isTransfer?'Apenas um rascunho. Nenhuma conta, chave Pix ou destino será recolhido.':isConv?'Sem cotação, taxa de câmbio ou conversão real.':isLink?'Modelo local: não gera URL pública, QR Code ou código Pix pagável.':'Rascunho local: nenhum código Pix, QR ou cobrança real será gerado.')+'</div><button class="btn primary" type="submit">'+(isConv?'Simular':'Preparar rascunho')+'</button><p class="message" role="status" id="form-msg"></p></form>');
 }
 function activity(kind){
   const choices=brand!=='wallet'?'<div class="inline"><label for="filter">Filtrar por</label><select id="filter" class="chatinput"><option value="">Todos</option><option value="collection">Cobranças</option><option value="link">Links</option><option value="transfer">Transferências</option><option value="conversion">Conversões</option></select></div>':'';
   const rs=records.filter(r=>!kind||r.kind===kind);
-  const liveSync='<div class="inline sectiongap">'+button('Sincronizar atividade (Engine)','sync-activity','btn small secondary')+(brand!=='wallet'?button('Sincronizar links (Engine)','sync-links','btn small secondary'):'')+(brand!=='pagar'?button('Sincronizar carteiras (Engine)','sync-wallets','btn small secondary'):'')+'</div>'+(liveActivityMsg?'<p class="message sectiongap" role="status">'+esc(liveActivityMsg)+'</p>':'')+(liveLinksMsg?'<p class="message sectiongap" role="status">'+esc(liveLinksMsg)+'</p>':'')+(liveWalletMsg?'<p class="message sectiongap" role="status">'+esc(liveWalletMsg)+'</p>':'');
+  const liveSync='<div class="inline sectiongap">'+button('Atualizar atividade','sync-activity','btn small secondary')+(brand!=='wallet'?button('Atualizar links','sync-links','btn small secondary'):'')+(brand!=='pagar'?button('Atualizar carteiras','sync-wallets','btn small secondary'):'')+'</div>'+(liveActivityMsg?'<p class="message sectiongap" role="status">'+esc(liveActivityMsg)+'</p>':'')+(liveLinksMsg?'<p class="message sectiongap" role="status">'+esc(liveLinksMsg)+'</p>':'')+(liveWalletMsg?'<p class="message sectiongap" role="status">'+esc(liveWalletMsg)+'</p>':'');
   return card('Atividade da sessão',choices+liveSync+'<div class="rowlist" id="activity-list">'+(rs.length?rs.map(row).join(''):empty('≋','Nenhuma atividade','Nenhum registro real é consultado.'))+'</div>'+(records.length?button('Limpar simulações','clear','btn small ghost'):''));
 }
 function ecosystemLinks(){
@@ -98,14 +115,14 @@ function productPicker(){
 }
 function profileCards(){
   const ctx=orgCtx();
-  return '<div class="profilelist">'+ACCOUNT_SEGMENTS.map(s=>'<div class="profileitem"><strong>'+esc(s.label)+(ctx.segment===s.id?' · Ativo (demo)':'')+'</strong><p>'+esc(s.copy)+'</p></div>').join('')+'</div><p class="sectiongap">Papel selecionado: <strong>'+esc(ctx.roleLabel)+'</strong>. Perfis, tarifas e limites reais dependem de aprovação no Command Center.</p>';
+  return '<div class="profilelist">'+ACCOUNT_SEGMENTS.map(s=>'<div class="profileitem"><strong>'+esc(s.label)+(ctx.segment===s.id?' · Selecionado':'')+'</strong><p>'+esc(s.copy)+'</p></div>').join('')+'</div><p class="sectiongap">Papel selecionado: <strong>'+esc(ctx.roleLabel)+'</strong>. Perfis, tarifas e limites definitivos dependem de aprovação da equipe.</p>';
 }
 function orgSwitcherCard(){
   const ctx=orgCtx();
-  return card('Organização e Papéis (MVP 1)','<div class="form"><label>Segmento<select id="org-segment">'+ACCOUNT_SEGMENTS.map(s=>'<option value="'+s.id+'"'+(ctx.segment===s.id?' selected':'')+'>'+esc(s.label)+'</option>').join('')+'</select></label><label>Papel RBAC<select id="org-role">'+Object.entries(ORG_ROLES).map(([k,v])=>'<option value="'+k+'"'+(ctx.role===k?' selected':'')+'>'+esc(v)+'</option>').join('')+'</select></label></div><div class="notice sectiongap">Contexto demonstrativo: <strong>'+esc(ctx.organizationName)+'</strong> ('+ctx.storesCount+' loja(s) simuladas). Isolamento multi-tenant validado no servidor via <code>tenant_id</code> / RLS.</div>');
+  return card('Perfil da conta','<div class="form"><label>Segmento<select id="org-segment">'+ACCOUNT_SEGMENTS.map(s=>'<option value="'+s.id+'"'+(ctx.segment===s.id?' selected':'')+'>'+esc(s.label)+'</option>').join('')+'</select></label><label>Papel na conta<select id="org-role">'+Object.entries(ORG_ROLES).map(([k,v])=>'<option value="'+k+'"'+(ctx.role===k?' selected':'')+'>'+esc(v)+'</option>').join('')+'</select></label></div><div class="notice sectiongap">Ambiente de demonstração: <strong>'+esc(ctx.organizationName)+'</strong> ('+ctx.storesCount+' loja(s) ilustrativa(s)). Os dados não criam cadastro real.</div>');
 }
 function merchant(){
-  return '<div class="grid columns">'+card('Loja / Negócio','<p>Prepare o seu negócio para receber por Pix, com checkout multi-marca e links na própria aplicação.</p><div class="actiongrid merchant-actions">'+action('cobrancas','＋','Cobrar','Rascunho de cobrança')+action('links','◎','Links','Modelo de pagamento')+action('integracoes','⟷','API e webhooks','Contrato v1.0')+action('assistente','✦','Atendimento','Orientação')+'</div><div class="notice">A ativação de lojas, credenciais e cobranças reais permanece desativada (financialEnabled: false).</div><div class="sectiongap"><a class="btn primary" href="/acesso/">Gerir acesso Atlas ID</a></div>')+orgSwitcherCard()+'</div><div class="sectiongap">'+card('Tipos de conta',profileCards())+'</div>';
+  return '<div class="grid columns">'+card('Loja / Negócio','<p>Prepare o seu negócio para receber por Pix, com checkout multi-marca e links na própria aplicação.</p><div class="actiongrid merchant-actions">'+action('cobrancas','＋','Cobrar','Rascunho de cobrança')+action('links','◎','Links','Modelo de pagamento')+action('integracoes','⟷','API e webhooks','Para desenvolvedores')+action('assistente','✦','Atendimento','Orientação')+'</div><div class="notice">A ativação de lojas e cobranças reais ocorre após a aprovação do seu negócio.</div><div class="sectiongap"><a class="btn primary" href="/acesso/">Gerir acesso Atlas ID</a></div>')+orgSwitcherCard()+'</div><div class="sectiongap">'+card('Tipos de conta',profileCards())+'</div>';
 }
 function walletOptions(){
   const ws=walletCtrl.getState();
@@ -114,28 +131,28 @@ function walletOptions(){
     ['external_liquid_wallet','Carteira externa','Referência de carteira externa compatível com Liquid Network (Blockstream / hardware signer).'],
     ['watch_only','Watch-only','Acompanhamento seguro somente leitura (sem chave privada e sem envio direto).']
   ];
-  return '<div class="grid columns">'+card('Opções de carteira','<div class="mode-grid" role="radiogroup" aria-label="Modo de carteira">'+modeMeta.map(([id,name,desc])=>'<button type="button" class="mode-item'+(ws.selectedMode===id?' active':'')+'" data-wallet-mode="'+id+'" aria-pressed="'+String(ws.selectedMode===id)+'"><strong>'+name+'</strong><small>'+desc+'</small></button>').join('')+'</div><div class="notice warn sectiongap">'+esc(ws.custodyWarning)+'</div><div class="inline sectiongap"><a class="btn primary" href="https://atlaswallet.org/app/">Explorar AtlasWallet ↗</a>'+link('ativos','Ver redes e ativos')+'</div>')+card('Validação de endereço Liquid (Bech32)','<form class="form" id="liquid-addr-form"><label>Endereço Liquid Mainnet (lq1 / ex1 / VJL / VTp)<input name="liquidAddress" placeholder="lq1qq..." autocomplete="off" spellcheck="false" value="'+esc(ws.externalAddress)+'"></label><button class="btn secondary" type="submit">Validar formato</button><p class="message '+(ws.addressValid?'ok':'')+'" role="status">'+esc(addrCheckMsg)+'</p></form><div class="notice sectiongap">Corrige o bug legado <code>^ql</code>: rejeita prefixos inválidos, testnets em mainnet e qualquer texto suspeito de seed/chave privada.</div>')+'</div>';
+  return '<div class="grid columns">'+card('Opções de carteira','<div class="mode-grid" role="radiogroup" aria-label="Modo de carteira">'+modeMeta.map(([id,name,desc])=>'<button type="button" class="mode-item'+(ws.selectedMode===id?' active':'')+'" data-wallet-mode="'+id+'" aria-pressed="'+String(ws.selectedMode===id)+'"><strong>'+name+'</strong><small>'+desc+'</small></button>').join('')+'</div><div class="notice warn sectiongap">'+esc(ws.custodyWarning)+'</div><div class="inline sectiongap"><a class="btn primary" href="https://atlaswallet.org/app/">Explorar AtlasWallet ↗</a>'+link('ativos','Ver redes e ativos')+'</div>')+card('Validar endereço Liquid','<form class="form" id="liquid-addr-form"><label>Endereço Liquid Mainnet (lq1 / ex1 / VJL / VTp)<input name="liquidAddress" placeholder="lq1qq..." autocomplete="off" spellcheck="false" value="'+esc(ws.externalAddress)+'"></label><button class="btn secondary" type="submit">Validar formato</button><p class="message '+(ws.addressValid?'ok':'')+'" role="status">'+esc(addrCheckMsg)+'</p></form><div class="notice sectiongap">Verificação local de formato, aceita lq1, ex1 e formatos legados. Nenhuma seed ou chave privada é solicitada.</div>')+'</div>';
 }
 function multichainPanel(){
   const nets=multichain.listAll();
-  return card('Redes suportadas','<div class="net-grid">'+nets.map(n=>'<div class="net-item'+(n.enabled?' active':'')+'"><strong>'+esc(n.name)+' · '+esc(n.phase)+'</strong><small>'+ (n.enabled?'Ativa no MVP 1 (watch-only + PSET externo)':'Preparada na arquitetura · flag desligada até '+esc(n.phase))+'</small></div>').join('')+'</div><div class="notice sectiongap">Somente a <strong>Liquid Network</strong> está ativa no MVP 1. Bitcoin, Lightning, Ethereum e Solana permanecem com feature flags desligadas.</div>');
+  return card('Redes suportadas','<div class="net-grid">'+nets.map(n=>'<div class="net-item'+(n.enabled?' active':'')+'"><strong>'+esc(n.name)+'</strong><small>'+ (n.enabled?'Ativa hoje para consulta e acompanhamento':'Em breve no ecossistema')+'</small></div>').join('')+'</div><div class="notice sectiongap">A <strong>Liquid Network</strong> está ativa. Bitcoin, Lightning, Ethereum e Solana serão habilitadas progressivamente.</div>');
 }
 function checkoutPreviewCard(){
   const titles={pagarpix:'PagarPiX Checkout',depix:'DePiX.Center Checkout',whitelabel:'White-Label Loja Exemplo'};
-  return card('Checkout Multi-Brand (neutro · distinto de XPAY)','<div class="inline sectiongap">'+[['pagarpix','PagarPiX'],['depix','DePiX'],['whitelabel','White-Label']].map(([k,v])=>'<button type="button" class="chip" data-checkout-brand="'+k+'" aria-pressed="'+String(checkoutBrand===k)+'">'+v+'</button>').join('')+'</div><div class="checkout-mock sectiongap"><div class="brandline"><strong>'+titles[checkoutBrand]+'</strong><span class="state warn">Sandbox / Demo</span></div><div class="dialog-value">R$ 125,00</div><small class="muted">Pedido #DEMO-1042 · projeção pública mínima (sem id interno, provider ou providerChargeId).</small><div class="notice">QR Code e copia-e-cola reais permanecem desligados até a liberação do serviço.</div><form class="form sectiongap" id="checkout-lookup-form"><label>Consultar sessão real (token <code>chk_...</code>)<input name="checkoutToken" placeholder="chk_0000..." autocomplete="off" spellcheck="false"></label><button class="btn secondary" type="submit">Consultar BFF</button><p class="message" role="status">'+esc(liveCheckoutMsg)+'</p></form></div>');
+  return card('Checkout multi-marca','<div class="inline sectiongap">'+[['pagarpix','PagarPiX'],['depix','DePiX'],['whitelabel','White-Label']].map(([k,v])=>'<button type="button" class="chip" data-checkout-brand="'+k+'" aria-pressed="'+String(checkoutBrand===k)+'">'+v+'</button>').join('')+'</div><div class="checkout-mock sectiongap"><div class="brandline"><strong>'+titles[checkoutBrand]+'</strong><span class="state warn">Sandbox / Demo</span></div><div class="dialog-value">R$ 125,00</div><small class="muted">Pedido de exemplo do ambiente de demonstração.</small><div class="notice">QR Code e copia-e-cola reais permanecem desligados até a liberação do serviço.</div><form class="form sectiongap" id="checkout-lookup-form"><label>Consultar sessão de checkout (token <code>chk_...</code>)<input name="checkoutToken" placeholder="chk_0000..." autocomplete="off" spellcheck="false"></label><button class="btn secondary" type="submit">Consultar</button><p class="message" role="status">'+esc(liveCheckoutMsg)+'</p></form></div>');
 }
 function integrations(){
   return '<div class="grid columns">'+card('Merchant Charging API v1.0','<p>Contrato partilhado por PagarPiX e DePiX com credenciais isoladas por loja e outbox transacional de webhooks assinados.</p><div class="sectiongap pathlinks"><a href="https://github.com/AtlasGlobal-Tech/atlascore-docs"><span>Contratos congelados v1.0 (atlascore-docs)</span> ↗</a></div><pre class="code sectiongap">POST /v1/charges\nIdempotency-Key · amountMinor (int)\ncurrency: BRL · brandSlug: pagarpix | depix\n\nGET /v1/checkout-sessions/:token\nProjeção pública neutra (sem providerChargeId)\n\nWebhook Outbox Assinado:\nX-Atlas-Timestamp · X-Atlas-Signature: v1=HMAC-SHA256</pre><div class="notice sectiongap">Contrato de referência. Chaves de merchant ficam exclusivamente no backend.</div>')+checkoutPreviewCard()+'</div>';
 }
 function settings(){
-  const vs=visualSlotInfo();
-  const themeBtn=brand==='pagar'?'<div class="inline sectiongap">'+button(darkTheme?'Usar tema claro V0.1 (padrão)':'Ativar tema escuro opcional','theme','btn secondary')+'</div>':'';
-  return '<div class="grid columns">'+card('Atlas ID','<p id="identity-detail">'+(identity==='approved'?'Acesso ao produto autorizado. As operações financeiras permanecem desligadas.':identity==='authenticated'?'Identidade autenticada. Autorização ao produto não confirmada.':identity==='checking'?'A verificar sessão...':'Aceda à conta pelo canal oficial. A demonstração permanece disponível sem conta.')+'</p><div class="inline sectiongap"><a class="btn primary" href="/acesso/">Gerir acesso</a>'+button('Verificar sessão','session','btn secondary')+'</div>')+card('Instalar aplicativo (PWA)','<p>Adicione '+info.name+' à tela inicial do telefone ou ao computador.</p><div class="inline sectiongap">'+button('Instalar app','install','btn primary')+'</div><p class="sectiongap">Ícones maskable e safe-areas configurados. No iPhone/iPad, use Safari → Compartilhar → Adicionar à Tela de Início. A versão offline não cacheia dados de conta.</p>')+orgSwitcherCard()+card('Motor Visual','<p>Adaptador ativo: <strong>'+esc(vs.activeAdapter)+'</strong> (modo: '+esc(vs.motionPolicy.mode)+').</p><p class="sectiongap">Slots prontos para <code>react-bits</code>, <code>solid-bits</code> e <code>atlas-si-studio</code> com fallback automático para a baseline RC3 e <code>neverObscureCriticalFinanceUI: true</code>.</p>'+themeBtn)+card('Aplicações AtlasCore',ecosystemLinks())+card('Privacidade e segurança','<p>Gate financeiro global: <strong>'+esc(FINANCIAL_GATE.reason)+'</strong>. Não introduza dados pessoais, chaves Pix, seeds, senhas ou credenciais nas simulações.</p>')+'</div>';
+  const themeBtn=brand==='pagar'?'<div class="inline sectiongap">'+button(darkTheme?'Usar tema claro (padrão)':'Ativar tema escuro','theme','btn secondary')+'</div>':'';
+  return '<div class="grid columns">'+card('Atlas ID','<p id="identity-detail">'+(identity==='approved'?'Acesso ao produto autorizado. As operações financeiras permanecem desligadas.':identity==='authenticated'?'Identidade autenticada. Autorização ao produto não confirmada.':identity==='checking'?'A verificar sessão...':'Aceda à conta pelo canal oficial. A demonstração permanece disponível sem conta.')+'</p><div class="inline sectiongap"><a class="btn primary" href="/acesso/">Gerir acesso</a>'+button('Verificar sessão','session','btn secondary')+'</div>')+card('Instalar aplicativo (PWA)','<p>Adicione '+info.name+' à tela inicial do telefone ou ao computador.</p><div class="inline sectiongap">'+button('Instalar app','install','btn primary')+'</div><p class="sectiongap">Ícones maskable e safe-areas configurados. No iPhone/iPad, use Safari → Compartilhar → Adicionar à Tela de Início. A versão offline não cacheia dados de conta.</p>')+orgSwitcherCard()+card('Aplicações AtlasCore',ecosystemLinks())+card('Privacidade e segurança','<p>Nenhuma operação financeira está ativa nesta demonstração. Não introduza dados pessoais, chaves Pix, senhas ou credenciais.</p>'+themeBtn)+'</div>';
 }
 function assistant(){
   const prompts=brand==='pagar'?['Como receber Pix?','Criar um link de venda','Integrar minha loja via API','Transferir recursos','Atendimento por WhatsApp']:brand==='depix'?['Como converter?','Como receber Pix?','Como gerir minha carteira?','Lojas e API','Instalar aplicativo']:['Como acompanhar ativos?','Instalar aplicativo','Atendimento por WhatsApp'];
-  const layersHtml='<div class="layer-grid">'+CONCIERGE_LAYERS.map(l=>'<div class="layer-item'+(l.activeInMvp1?' live':'')+'"><strong>'+esc(l.id.split('_')[0])+'</strong><small>'+esc(l.label)+(l.activeInMvp1?' · MVP 1':' · Bloqueada')+'</small></div>').join('')+'</div>';
-  return '<div class="grid columns">'+card('Concierge · 5 Camadas','<p>Assistente local de orientação (L1) e consulta autorizada prevista (L2). Nunca controla seeds ou executa movimentações.</p><div class="sectiongap">'+layersHtml+'</div><div class="chat-feed" id="chat-feed" aria-live="polite"><div class="bubble">Olá! Posso orientar você pelos recursos de '+info.name+'. Como posso ajudar?</div>'+chat.map(x=>'<div class="bubble user">'+esc(x.q)+'</div><div class="bubble">'+esc(x.a.text)+'<a href="'+path(x.a.target)+'">Abrir '+esc(navFor(x.a.target)[1])+' →</a></div>').join('')+'</div><div class="inline">'+prompts.map(x=>'<button type="button" class="chip" data-prompt="'+esc(x)+'">'+esc(x)+'</button>').join('')+'</div><form class="chat-form" id="chat-form"><input class="chatinput" name="question" required maxlength="160" placeholder="Faça uma pergunta sobre a aplicação" aria-label="Pergunta"><button class="btn primary" type="submit">Enviar</button></form>')+card('Atendimento humano (AtlasDesk / WhatsApp)','<p>Encaminhe dúvidas comerciais ou técnicas para a equipe oficial. A automação WhatsApp será ativada após homologação.</p>'+contactButtons()+'<div class="notice sectiongap">Nunca envie senhas, códigos OTP, seeds ou chaves privadas no chat.</div>')+'</div>';
+  const howItWorks='<ul class="concierge-points"><li>Orientação imediata sobre os recursos da aplicação</li><li>Consulta a dados autorizados quando disponível</li><li>Encaminhamento para atendimento humano</li></ul>';
+  const statePill='<span class="state '+(orbState==='responding'?'ok':orbState==='dlp-blocked'?'warn':'')+'" id="concierge-state" role="status">'+orbStateText()+'</span>';
+  return '<div class="grid columns">'+card('Concierge Elisa','<div class="concierge-inline"><div id="signal-orb-inline"></div><p class="concierge-copy">Pergunte sobre recursos, instalação ou atendimento. A resposta aparece na conversa abaixo.</p></div><div class="chat-feed" id="chat-feed" aria-live="polite"><div class="bubble">Olá! Posso orientar você pelos recursos de '+info.name+'. Como posso ajudar?</div>'+chat.map(x=>'<div class="bubble user">'+esc(x.q)+'</div><div class="bubble">'+esc(x.a.text)+'<a href="'+path(x.a.target)+'">Abrir '+esc(navFor(x.a.target)[1])+' →</a></div>').join('')+'</div><div class="inline">'+prompts.map(x=>'<button type="button" class="chip" data-prompt="'+esc(x)+'">'+esc(x)+'</button>').join('')+'</div><form class="chat-form" id="chat-form"><input class="chatinput" name="question" required maxlength="160" placeholder="Faça uma pergunta sobre a aplicação" aria-label="Pergunta"><button class="btn primary" type="submit">Enviar</button></form>',statePill)+card('Como o concierge funciona','<p>Assistente de orientação integrado à aplicação. Nunca solicita senhas, seeds ou chaves, e não executa movimentações.</p><div class="sectiongap">'+howItWorks+'</div>')+card('Atendimento humano','<p>Encaminhe dúvidas comerciais ou técnicas para a equipe oficial. A automação WhatsApp será ativada após homologação.</p>'+contactButtons()+'<div class="notice sectiongap">Nunca envie senhas, códigos OTP, seeds ou chaves privadas no chat.</div>')+'</div>';
 }
 function pagar(p){
   const sep=actionSeparatorTabs(p);
@@ -162,9 +179,9 @@ function depix(p){
   return activity();
 }
 function wallet(p){
-  if(p==='inicio')return '<div class="bento">'+balance()+conciergeCard()+'</div><div class="actiongrid">'+action('receber','↙','Receber','Endereço Liquid')+action('enviar','↗','Enviar','PSET assinatura externa')+action('ativos','◈','Ativos','Liquid + Fase 2')+action('aplicacoes','⌘','Aplicações','Ecossistema')+'</div>'+capabilityStrip()+walletOptions()+'<div class="sectiongap">'+multichainPanel()+'</div>';
-  if(p==='receber')return walletOptions()+'<div class="sectiongap">'+card('Receber na Liquid Network','<div class="notice">No MVP 1, o recebimento utiliza modo <strong>watch-only</strong> ou referência pública validada via Bech32. Nenhuma seed ou chave privada é solicitada.</div>')+'</div>';
-  if(p==='enviar')return '<div class="grid columns">'+card('Enviar · Intenção PSET (assinatura externa)','<form class="form" id="pset-form"><label>Destino Liquid Mainnet<input name="destination" required placeholder="lq1qq..." autocomplete="off" spellcheck="false"></label><label>Ativo<select name="assetCode"><option value="DEPIX">DePiX</option><option value="LBTC">L-BTC</option><option value="LUSDT">L-USDT</option></select></label><label>Valor (string decimal exata)<input name="amountDecimal" required placeholder="10,00" autocomplete="off"></label><button class="btn primary" type="submit">Preparar intenção PSET (demo)</button><p class="message ok" role="status">'+esc(psetStatusMsg)+'</p></form><div class="notice warn sectiongap">A assinatura ocorre exclusivamente em hardware wallet ou signer nativo separado. O navegador nunca armazena chaves privadas.</div>')+multichainPanel()+'</div>';
+  if(p==='inicio')return '<div class="bento">'+balance()+conciergeCard()+'</div><div class="actiongrid">'+action('receber','↙','Receber','Endereço Liquid')+action('enviar','↗','Enviar','Assinatura externa')+action('ativos','◈','Ativos','Rede Liquid e outras redes')+action('aplicacoes','⌘','Aplicações','Ecossistema')+'</div>'+capabilityStrip()+walletOptions()+'<div class="sectiongap">'+multichainPanel()+'</div>';
+  if(p==='receber')return walletOptions()+'<div class="sectiongap">'+card('Receber na Liquid Network','<div class="notice">O recebimento utiliza modo somente leitura ou um endereço público validado. Nenhuma seed ou chave privada é solicitada.</div>')+'</div>';
+  if(p==='enviar')return '<div class="grid columns">'+card('Enviar · Assinatura externa','<form class="form" id="pset-form"><label>Destino Liquid Mainnet<input name="destination" required placeholder="lq1qq..." autocomplete="off" spellcheck="false"></label><label>Ativo<select name="assetCode"><option value="DEPIX">DePiX</option><option value="LBTC">L-BTC</option><option value="LUSDT">L-USDT</option></select></label><label>Valor<input name="amountDecimal" required placeholder="10,00" autocomplete="off"></label><button class="btn primary" type="submit">Preparar envio (demonstração)</button><p class="message ok" role="status">'+esc(psetStatusMsg)+'</p></form><div class="notice warn sectiongap">A assinatura ocorre exclusivamente em hardware wallet ou signer nativo separado. O navegador nunca armazena chaves privadas.</div>')+multichainPanel()+'</div>';
   if(p==='ativos')return multichainPanel();
   if(p==='aplicacoes')return card('Aplicações AtlasCore',ecosystemLinks());
   return activity();
@@ -184,8 +201,8 @@ function render({keepFocus=false}={}){
   const p=panelId(),nav=info.nav.map(n=>navLink(n[0],p)).join('');
   const mobile=info.mobile.map(id=>{const n=navFor(id),active=id===p||(id==='mais'&&!info.mobile.includes(p));return '<a href="'+path(id)+'"'+(active?' aria-current="page"':'')+'>'+sym(n[2])+'<span>'+n[1]+'</span></a>'}).join('');
   const themeBtn=brand==='pagar'?button(darkTheme?'Claro':'Escuro','theme','btn small secondary'):'';
-  root.innerHTML='<div class="shell"><aside class="side">'+logo()+'<div><p class="workspace">'+esc(info.tag)+' · '+esc(ctx.segment)+'</p><nav class="navlist" aria-label="Menu principal">'+nav+'</nav></div><div class="sidebottom"><a href="/acesso/">Gerir Atlas ID ↗</a><a href="/">Site institucional ↗</a><a href="https://atlascore.digital/">AtlasCore ↗</a></div></aside><main class="main"><header class="top"><div class="top-left">'+logo()+'<span class="session" id="session-label">'+esc(formatIdentityBadge(identity,false))+'</span><span class="engine-pill '+(engineState==='ok'?'ok':engineState==='degraded'||engineState==='unreachable'?'warn':'')+'" id="engine-label">'+esc(formatEngineStatusBadge(engineState))+'</span><span class="orgpill">'+esc(ctx.segment)+' · '+esc(ctx.roleLabel)+'</span></div><div class="top-right"><span class="badge flag-off">financialEnabled: false</span>'+themeBtn+button('Apps','products','btn small secondary')+button('Instalar','install','btn small secondary')+'</div></header><div class="heading"><div><h1 tabindex="-1">'+esc(title(p))+'</h1><p>'+(p==='inicio'?esc(info.tag)+' · Experiência integrada':p==='assistente'?'Orientação, consulta autorizada e atendimento humano':'Ambiente de validação, sem operações financeiras reais')+'</p></div>'+(brand==='pagar'&&p==='inicio'?link('cobrancas','+ Criar cobrança','btn primary'):'')+'</div>'+content(p)+'<p class="footerline">AtlasCore · Experiência integrada · Dados não financeiros · <a class="accesspill" href="/acesso/">Atlas ID</a></p></main><nav class="bottom" aria-label="Navegação móvel">'+mobile+'</nav></div>';
-  const orbContainer=root.querySelector?.('#signal-orb-container');if(orbContainer){const orb=createSignalOrb({brand});orbContainer.replaceWith(orb.element);}
+  root.innerHTML='<div class="shell"><aside class="side">'+logo()+'<div><p class="workspace">'+esc(info.tag)+' · '+esc(ctx.segment)+'</p><nav class="navlist" aria-label="Menu principal">'+nav+'</nav></div><div class="sidebottom"><a href="/acesso/">Gerir Atlas ID ↗</a><a href="/">Site institucional ↗</a><a href="https://atlascore.digital/">AtlasCore ↗</a></div></aside><main class="main"><header class="top"><div class="top-left">'+logo()+'<span class="session" id="session-label">'+esc(formatIdentityBadge(identity,false))+'</span><span class="orgpill">'+esc(ctx.segment)+' · '+esc(ctx.roleLabel)+'</span></div><div class="top-right"><span class="badge demo-badge">Demonstração</span>'+themeBtn+button('Apps','products','btn small secondary')+button('Instalar','install','btn small secondary')+'</div></header><div class="heading"><div><h1 tabindex="-1">'+esc(title(p))+'</h1><p>'+(p==='inicio'?esc(info.tag)+' · Experiência integrada':p==='assistente'?'Orientação, consulta autorizada e atendimento humano':'Experiência de demonstração · operações financeiras indisponíveis')+'</p></div>'+(brand==='pagar'&&p==='inicio'?link('cobrancas','+ Criar cobrança','btn primary'):'')+'</div>'+content(p)+'<p class="footerline">AtlasCore · Experiência integrada · Dados não financeiros · <a class="accesspill" href="/acesso/">Atlas ID</a></p></main><nav class="bottom" aria-label="Navegação móvel">'+mobile+'</nav></div>';
+  mountConcierge();
   document.title=title(p)+' · '+info.name;
   if(keepFocus)root.querySelector('h1')?.focus({preventScroll:true});
 }
@@ -211,12 +228,16 @@ async function install(){
 function ask(q){
   const check=conciergeSdk.sanitizeQuery(q);
   if(check.blocked){
-    chat=[...chat,{q:'Mensagem bloqueada por proteção DLP',a:{text:'Nunca envie seeds, chaves privadas ou códigos OTP ao assistente.',target:'configuracoes'}}].slice(-12);
-    render();return;
+    orbState='dlp-blocked';
+    chat=[...chat,{q:'Mensagem não permitida',a:{text:'Nunca envie seeds, chaves privadas ou códigos OTP ao assistente.',target:'configuracoes'}}].slice(-12);
+    render();scheduleOrbIdle();return;
   }
   if(!check.safeText)return;
+  orbState='thinking';
   const a=guide(brand,check.safeText);
-  chat=[...chat,{q:'Pergunta sobre a aplicação',a}].slice(-12);render();const feed=document.getElementById('chat-feed');if(feed)feed.scrollTop=feed.scrollHeight;
+  chat=[...chat,{q:'Pergunta sobre a aplicação',a}].slice(-12);
+  render();setOrbState('responding');scheduleOrbIdle();
+  const feed=document.getElementById('chat-feed');if(feed)feed.scrollTop=feed.scrollHeight;
 }
 
 document.addEventListener('click',e=>{
@@ -263,7 +284,7 @@ document.addEventListener('submit',e=>{
     e.preventDefault();
     const addr=String(new FormData(e.target).get('liquidAddress')||'').trim();
     const st=walletCtrl.setExternalAddress(addr);
-    addrCheckMsg=st.addressValid?'Formato Liquid Mainnet válido (watch-only pronto; nenhuma carteira conectada).':'Endereço inválido para Liquid Mainnet (rejeitado pela validação Bech32/Bech32/Base58).';
+    addrCheckMsg=st.addressValid?'Endereço válido para a rede Liquid. Nenhuma carteira conectada nesta demonstração.':'Endereço inválido para a rede Liquid Mainnet.';
     render();return;
   }
   if(e.target.id==='pset-form'){
@@ -271,7 +292,7 @@ document.addEventListener('submit',e=>{
     const f=new FormData(e.target);
     try{
       const intent=walletSdk.buildUnsignedPsetIntent({tenantId:'demo-org-001',destination:String(f.get('destination')||'').trim(),assetCode:String(f.get('assetCode')||'DEPIX'),amountDecimal:String(f.get('amountDecimal')||'')});
-      psetStatusMsg='Intenção PSET preparada ('+intent.assetCode+' · '+intent.amountAtomic+' unidades atómicas). Requer assinatura externa.';
+      psetStatusMsg='Envio preparado para assinatura externa ('+intent.assetCode+'). Nenhuma transação foi criada.';
     }catch(err){psetStatusMsg='Recusado: '+err.message;}
     render();return;
   }
@@ -291,44 +312,30 @@ async function describeBffError(r){
   const d=await r.json().catch(()=>({}));
   const code=d?.error||'engine_unavailable';
   if(r.status===401||code==='unauthenticated')return 'Sessão Atlas ID necessária (HTTP 401).';
-  if(r.status===403)return 'Acesso negado pela política de organização/papel ('+code+').';
-  if(r.status===501||code==='engine_endpoint_not_available')return 'Endpoint ainda não publicado no Engine (HTTP 501 · sem dados simulados).';
-  if(r.status===503||code==='financial_operations_disabled')return 'Operações desativadas ou Engine indisponível ('+code+').';
-  return 'Resposta BFF: '+code+' (HTTP '+r.status+').';
+  if(r.status===403)return 'Acesso não autorizado para esta conta.';
+  if(r.status===501||code==='engine_endpoint_not_available')return 'Serviço ainda não disponível nesta demonstração.';
+  if(r.status===503||code==='financial_operations_disabled')return 'Operações financeiras indisponíveis na demonstração.';
+  return 'Serviço indisponível (HTTP '+r.status+').';
 }
 async function syncBffList(kind){
   const setMsg=msg=>{if(kind==='activity')liveActivityMsg=msg;else if(kind==='links')liveLinksMsg=msg;else liveWalletMsg=msg;};
-  setMsg('Consultando /api/engine?action='+kind+'...');render();
+  setMsg('Atualizando...');render();
   try{
     const r=await fetch('/api/engine?action='+kind,{cache:'no-store',credentials:'same-origin'});
     if(!r.ok){setMsg(await describeBffError(r));}
-    else{const d=await r.json().catch(()=>({}));const n=Array.isArray(d?.items)?d.items.length:0;setMsg('Engine respondeu '+n+' registro(s) sanitizado(s).');}
-  }catch{setMsg('Falha de rede ao consultar BFF.');}
+    else{const d=await r.json().catch(()=>({}));const n=Array.isArray(d?.items)?d.items.length:0;setMsg(n+' registro(s) recebido(s).');}
+  }catch{setMsg('Falha de rede ao atualizar.');}
   render();
 }
 async function lookupCheckout(token){
-  if(!/^chk_[a-f0-9]{64}$/.test(token)){liveCheckoutMsg='Token inválido (esperado chk_ + 64 hex).';render();return;}
-  liveCheckoutMsg='Consultando checkout sanitizado...';render();
+  if(!/^chk_[a-f0-9]{64}$/.test(token)){liveCheckoutMsg='Token inválido.';render();return;}
+  liveCheckoutMsg='Consultando sessão...';render();
   try{
     const r=await fetch('/api/engine?action=checkout&token='+encodeURIComponent(token),{cache:'no-store',credentials:'same-origin'});
     if(!r.ok){liveCheckoutMsg=await describeBffError(r);}
-    else{const d=await r.json().catch(()=>({}));liveCheckoutMsg='Checkout '+String(d?.status||'pending')+' · '+String(d?.mode||'sandbox')+' · '+(Number.isSafeInteger(d?.amountMinor)?money(d.amountMinor):'valor indisponível')+' (sanitizado).';}
-  }catch{liveCheckoutMsg='Falha de rede ao consultar checkout.';}
+    else{const d=await r.json().catch(()=>({}));liveCheckoutMsg='Sessão '+String(d?.status||'pending')+' · '+(Number.isSafeInteger(d?.amountMinor)?money(d.amountMinor):'valor indisponível')+'.';}
+  }catch{liveCheckoutMsg='Falha de rede ao consultar a sessão.';}
   render();
 }
-async function checkEngine(){
-  try{
-    const [hRes,cRes]=await Promise.all([
-      fetch('/api/engine?action=health',{cache:'no-store',credentials:'same-origin'}),
-      fetch('/api/engine?action=capabilities',{cache:'no-store',credentials:'same-origin'}),
-    ]);
-    if(cRes.ok){engineCaps=await cRes.json().catch(()=>null);liveCapMsg=engineCaps?.authzRequired?'Autorização BFF ativa':'';}
-    if(hRes.status===403){engineState='preview_origin';}
-    else if(!hRes.ok){engineState='unreachable';}
-    else{const d=await hRes.json();engineState=d?.status==='ok'?'ok':'degraded';}
-  }catch{engineState='unreachable';}
-  const el=document.getElementById('engine-label');
-  if(el){el.textContent=formatEngineStatusBadge(engineState);el.className='engine-pill '+(engineState==='ok'?'ok':engineState==='degraded'||engineState==='unreachable'?'warn':'');}
-}
-render();attachMagicBentoSpotlight(root);void checkSession();void checkEngine();
+render();attachMagicBentoSpotlight(root);void checkSession();
 if(typeof navigator!=='undefined'&&'serviceWorker' in navigator)navigator.serviceWorker.register('/app/sw.js',{scope:'/app/'}).catch(()=>{});
