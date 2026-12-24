@@ -20,3 +20,6 @@ await mkdir('dist/app',{recursive:true});
 await copyFile('app.html','dist/app/index.html');
 for(const f of ['manifest.webmanifest','sw.js','offline.html']) await copyFile(f,'dist/app/'+f);
 await cp('shared','dist/shared',{recursive:true});
+
+// Developer portal files
+for(const f of ['developers.html','developers.css','llms.txt','llms-full.txt','openapi.json']) await copyFile(f,'dist/'+f);

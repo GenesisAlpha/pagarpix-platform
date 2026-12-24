@@ -1,0 +1,187 @@
+<!doctype html>
+<html lang="pt-BR" data-brand="pagar">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="index,follow">
+<meta name="theme-color" content="#071714">
+<meta name="description" content="Portal de desenvolvedores PagarPiX — API de cobranças Pix, checkout multi-brand, links de pagamento e webhooks assinados HMAC-SHA256. Ambiente demonstrativo (financialEnabled: false).">
+<title>Desenvolvedores · PagarPiX</title>
+<link rel="icon" href="/assets/icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/developers.css">
+</head>
+<body>
+<div class="shell">
+  <aside class="side">
+    <a class="logo" href="/"><picture><source srcset="/assets/header-logo-pagar.webp" type="image/webp"><img src="/assets/header-logo-pagar.png" alt="" height="32" style="width:auto;height:32px;border-radius:0;flex-shrink:0;display:block"></picture><span>PagarPiX</span></a>
+    <div class="workspace">Portal de API · Merchant</div>
+    <nav class="navlist" aria-label="Navegação do portal">
+      <a class="navlink" href="#visao-geral"><span class="symbol">⌂</span><span>Visão geral</span></a>
+      <a class="navlink" href="#autenticacao"><span class="symbol">✦</span><span>Autenticação &amp; contexto</span></a>
+      <a class="navlink" href="#cobrancas"><span class="symbol">＋</span><span>Cobranças Pix</span></a>
+      <a class="navlink" href="#checkout"><span class="symbol">↗</span><span>Checkout multi-brand</span></a>
+      <a class="navlink" href="#payment-links"><span class="symbol">◎</span><span>Links de pagamento</span></a>
+      <a class="navlink" href="#webhooks"><span class="symbol">⟷</span><span>Webhooks assinados</span></a>
+      <a class="navlink" href="#ledger"><span class="symbol">≡</span><span>Extrato &amp; reconciliação</span></a>
+      <a class="navlink" href="#carteira-liquid"><span class="symbol">▤</span><span>Carteira Liquid watch-only</span></a>
+      <a class="navlink" href="#codigos-erro"><span class="symbol">⚙</span><span>Códigos de erro</span></a>
+      <a class="navlink" href="#agente-ia"><span class="symbol">🤖</span><span>Agente de IA</span></a>
+    </nav>
+    <div class="sidebottom">
+      <a href="https://pagarpix.org/">Site institucional ↗</a>
+      <a href="https://atlascore.digital/">AtlasCore ↗</a>
+      <a href="/api/engine?action=health">Status do Engine ↗</a>
+    </div>
+  </aside>
+  <main class="main">
+    <header class="top">
+      <div class="top-left">
+        <a class="logo" href="/"><picture><source srcset="/assets/header-logo-pagar.webp" type="image/webp"><img src="/assets/header-logo-pagar.png" alt="" height="28" style="width:auto;height:28px;border-radius:0;flex-shrink:0;display:block"></picture><span>PagarPiX</span></a>
+        <span class="badge flag-off">financialEnabled: false</span>
+        <span class="engine-pill">Engine · sandbox</span>
+      </div>
+      <div class="top-right">
+        <a class="btn primary" href="#agente-ia">Prompts para Agente de IA</a>
+        <a class="btn secondary" href="/openapi.json">OpenAPI 3.1</a>
+        <a class="btn secondary" href="/llms-full.txt">llms-full.txt</a>
+      </div>
+    </header>
+
+    <section id="visao-geral" class="card sectiongap">
+      <div class="cardhead"><h2>Visão Geral</h2></div>
+      <p>O Portal de Desenvolvedores PagarPiX documenta a API <strong>/v1</strong> do AtlasCore Engine para cobranças Pix, checkout multi-brand neutro, links de pagamento fixos/temporários e webhooks merchant assinados com HMAC-SHA256.</p>
+      <div class="notice sectiongap"><strong>Ambiente demonstrativo:</strong> operações financeiras reais estão desligadas (<code>financialEnabled: false</code>). Nenhuma cobrança real é gerada. Use este portal para integração e homologação.</div>
+      <div class="inline sectiongap">
+        <a class="btn secondary" href="#autenticacao">Começar pela autenticação</a>
+        <a class="btn primary" href="#cobrancas">Criar primeira cobrança</a>
+      </div>
+    </section>
+
+    <section id="autenticacao" class="card sectiongap">
+      <div class="cardhead"><h2>1. Autenticação &amp; Assinatura de Contexto (<code>v1-request-bound</code>)</h2></div>
+      <p>Todas as operações protegidas exigem:</p>
+      <ul>
+        <li><code>Authorization: Bearer at_&lt;64_hex&gt;</code> — chave da organização/tenant provisionada no Engine.</li>
+        <li><code>Idempotency-Key</code> / <code>externalId</code> estável entre retries em operações de escrita.</li>
+        <li>Os 9 headers assinados <code>X-Atlas-*</code> (<code>X-Atlas-Context-Signature: v1=&lt;hmac_sha256_hex&gt;</code>) vinculados a método, rota, query canônica, <code>sha256(rawBody)</code>, produto, utilizador, tenant, organização, papel, timestamp (±60s) e nonce único (anti-replay 180s).</li>
+      </ul>
+      <div class="code sectiongap">POST /v1/charges\nAuthorization: Bearer at_...\nX-Atlas-Context-Signature: v1=...\nIdempotency-Key: order-2027-0001</div>
+    </section>
+
+    <section id="cobrancas" class="card sectiongap">
+      <div class="cardhead"><h2>2. Cobranças Pix (<code>/v1/charges</code>)</h2></div>
+      <h3>Criar cobrança</h3>
+      <p><code>POST /v1/charges</code></p>
+      <div class="code sectiongap">{\n  "externalId": "order-2027-0001",\n  "amountMinor": 2500,\n  "currency": "BRL",\n  "brandSlug": "pagarpix",\n  "description": "Plano Mensal XPLAY",\n  "liquidAddressId": "cmxqa7rwd031101lrikjyglln"\n}</div>
+      <ul>
+        <li><strong>Idempotência:</strong> repetir o mesmo <code>externalId</code> com o mesmo payload devolve <code>200</code> com o mesmo <code>checkoutToken</code>, <code>paymentCode</code> (QR/copia-e-cola persistido) e <code>expiresAt</code>, sem gerar nova cobrança. Payload divergente devolve <code>409 idempotency_conflict</code>.</li>
+        <li><strong>Resiliência (sem duplicação):</strong> em timeout ou resultado ambíguo do PSP, o Engine registra <code>status: "ambiguous"</code> (<code>202</code>) e <strong>nunca</strong> reencaminha automaticamente para outro PSP; reconcilie pela mesma chave de idempotência.</li>
+        <li><strong>Limites do Piloto:</strong> exige <code>REAL_OPS_ENABLED=true</code> + organização explicitamente na allowlist <code>REAL_OPS_TENANTS</code> + respeito aos tetos <code>PILOT_MAX_CHARGE_MINOR</code> (por operação) e <code>PILOT_DAILY_VOLUME_MINOR</code> (24h por tenant).</li>
+      </ul>
+    </section>
+
+    <section id="checkout" class="card sectiongap">
+      <div class="cardhead"><h2>3. Checkout Multi-Brand Neutro (<code>/v1/checkout-sessions/:token</code>)</h2></div>
+      <p><code>GET /v1/checkout-sessions/chk_&lt;64_hex&gt;</code> (público, sem exposição de identificadores internos — regra SEC-07):</p>
+      <div class="code sectiongap">{\n  "schemaVersion": "1.0",\n  "mode": "live",\n  "status": "pending",\n  "amountMinor": 2500,\n  "currency": "BRL",\n  "brandSlug": "pagarpix",\n  "expiresAt": "2027-01-01T12:15:00.000Z",\n  "payment": {\n    "method": "pix",\n    "emvCopyPaste": "000201...",\n    "qrImageUrl": "https://...",\n    "expiresAt": "2027-01-01T12:15:00.000Z"\n  }\n}</div>
+      <p>Refresh da página devolve exatamente o mesmo QR Code, copia-e-cola e validade persistidos na base de dados.</p>
+    </section>
+
+    <section id="payment-links" class="card sectiongap">
+      <div class="cardhead"><h2>4. Links de Pagamento (<code>/v1/payment-links</code>)</h2></div>
+      <ul>
+        <li><code>POST /v1/payment-links</code>: cria link <code>fixed</code> ou <code>temporary</code> (<code>title</code>, <code>amountMinor</code>, <code>currency: "BRL"</code>, <code>mode</code>, <code>brandSlug</code>).</li>
+        <li><code>GET /v1/payment-links</code>: lista links isolados por <code>tenant_id</code> (FORCE ROW LEVEL SECURITY).</li>
+      </ul>
+    </section>
+
+    <section id="webhooks" class="card sectiongap">
+      <div class="cardhead"><h2>5. Webhooks Merchant Assinados (<code>/v1/webhooks/endpoints</code>)</h2></div>
+      <ol>
+        <li>Registe o seu endpoint HTTPS público (porta 443, validado contra SSRF) via <code>POST /v1/webhooks/endpoints</code>. O segredo de assinatura é devolvido <strong>apenas na criação</strong> (mascarado em <code>GET</code>).</li>
+        <li>Cada evento (<code>charge.created</code>, <code>charge.paid</code>, <code>charge.expired</code>, <code>charge.refunded</code>) é entregue pelo outbox worker com retry exponencial e os headers:
+          <ul>
+            <li><code>X-Atlas-Webhook-Id</code></li>
+            <li><code>X-Atlas-Webhook-Event</code></li>
+            <li><code>X-Atlas-Webhook-Timestamp</code></li>
+            <li><code>X-Atlas-Webhook-Signature: v1=&lt;hex&gt;</code></li>
+          </ul>
+        </li>
+        <li><strong>Verificação obrigatória no Merchant:</strong></li>
+      </ol>
+      <div class="code sectiongap">const expected = 'v1=' + crypto.createHmac('sha256', WEBHOOK_SECRET)\n  .update(\`${headers['x-atlas-webhook-timestamp']}.${rawBody}\`)\n  .digest('hex');\n// comparar com crypto.timingSafeEqual e validar janela &lt;= 300s</div>
+    </section>
+
+    <section id="ledger" class="card sectiongap">
+      <div class="cardhead"><h2>6. Extrato &amp; Reconciliação</h2></div>
+      <ul>
+        <li><code>GET /v1/ledger/statements</code>: movimentos financeiros imutáveis (<code>payment</code> / <code>refund</code>, bruto, taxas verificadas e líquido).</li>
+        <li><code>GET /v1/settlements/reconciliations</code>: estado de liquidação por operação, confirmações Liquid e referência reconciliada.</li>
+      </ul>
+    </section>
+
+    <section id="carteira-liquid" class="card sectiongap">
+      <div class="cardhead"><h2>7. Carteira Liquid Watch-Only (<code>/v1/wallets</code>)</h2></div>
+      <p>Acompanhamento seguro somente-leitura de endereços Liquid (Blech32). Nenhuma seed ou chave privada é solicitada ou armazenada no navegador.</p>
+      <div class="notice warn sectiongap"><strong>Regra anti-seed:</strong> nunca insira frases mnemônicas, chaves privadas ou seeds em qualquer campo deste portal ou da aplicação.</div>
+    </section>
+
+    <section id="codigos-erro" class="card sectiongap">
+      <div class="cardhead"><h2>8. Códigos de Erro</h2></div>
+      <table class="table">
+        <thead><tr><th>Código</th><th>Significado</th><th>Ação</th></tr></thead>
+        <tbody>
+          <tr><td><code>401</code></td><td>Sessão Atlas ID necessária</td><td>Autenticar via /acesso/</td></tr>
+          <tr><td><code>403</code></td><td>Acesso negado pela política de organização/papel</td><td>Verificar RBAC e allowlist</td></tr>
+          <tr><td><code>409</code></td><td>Conflito de idempotência</td><td>Usar o mesmo externalId e payload</td></tr>
+          <tr><td><code>501</code></td><td>Endpoint não publicado no Engine</td><td>Verificar schemaVersion e contrato</td></tr>
+          <tr><td><code>503</code></td><td>Operações desativadas ou Engine indisponível</td><td>Tentar novamente mais tarde</td></tr>
+        </tbody>
+      </table>
+    </section>
+
+    <section id="agente-ia" class="card sectiongap">
+      <div class="cardhead"><h2>9. Integrar com o teu Agente de IA</h2></div>
+      <p>Copie e cole os prompts abaixo no Cursor, Claude Code, Antigravity, Codex ou qualquer agente de IA compatível para acelerar a integração com a API PagarPiX.</p>
+
+      <div class="prompt-card sectiongap">
+        <h3>Prompt 1 — Cobrança Pix + Checkout + Idempotência</h3>
+        <div class="prompt-body">Atue como desenvolvedor de integração PagarPiX/AtlasCore. Preciso criar uma cobrança Pix via POST /v1/charges com idempotência (externalId), depois consultar o checkout público via GET /v1/checkout-sessions/:token para exibir QR Code e copia-e-cola ao cliente. O fluxo deve: (1) validar amountMinor em centavos, (2) usar Idempotency-Key estável entre retries, (3) tratar status "ambiguous" (202) sem duplicar cobranças, (4) exibir emvCopyPaste e qrImageUrl do checkout. Inclua verificação de headers X-Atlas-* e tratamento de erros 401/403/409/501/503.</div>
+        <button class="btn secondary" onclick="copyPrompt(this)">Copiar prompt</button>
+      </div>
+
+      <div class="prompt-card sectiongap">
+        <h3>Prompt 2 — Receptor de Webhook com HMAC-SHA256</h3>
+        <div class="prompt-body">Implemente um endpoint receptor de webhooks AtlasCore (POST /webhooks/atlas) que verifique a assinatura X-Atlas-Webhook-Signature usando crypto.timingSafeEqual com a chave WEBHOOK_SECRET. Valide X-Atlas-Webhook-Timestamp (janela ≤ 300s), processe eventos charge.created/charge.paid/charge.expired/charge.refunded de forma idempotente (usando X-Atlas-Webhook-Id), e retorne 200 apenas após persistir com sucesso no banco local.</div>
+        <button class="btn secondary" onclick="copyPrompt(this)">Copiar prompt</button>
+      </div>
+
+      <div class="prompt-card sectiongap">
+        <h3>Prompt 3 — Links Fixos para Cursos/Eventos/Doações</h3>
+        <div class="prompt-body">Crie um sistema de links de pagamento fixos (modelo reutilizável) via POST /v1/payment-links com mode=fixed para cursos, eventos e doações (AtlasClub, MyPets). Cada link deve ter title, amountMinor, currency=BRL, brandSlug. Exiba a lista de links ativos via GET /v1/payment-links isolados por tenant_id com RLS. Inclua geração de URL curta para compartilhamento e expiração opcional.</div>
+        <button class="btn secondary" onclick="copyPrompt(this)">Copiar prompt</button>
+      </div>
+
+      <div class="prompt-card sectiongap">
+        <h3>Prompt 4 — Carteira Liquid Watch-Only (sem seeds)</h3>
+        <div class="prompt-body">Registre uma carteira Liquid Blech32 watch-only na AtlasWallet via GET /v1/wallets. Valide o endereço com o validador Blech32 (prefixo lq1/tlq1 para mainnet/testnet). Bloqueie explicitamente qualquer tentativa de inserir seeds, frases mnemônicas ou chaves privadas (regra anti-seed). Exiba saldo e histórico somente-leitura sem permitir envios diretos do navegador.</div>
+        <button class="btn secondary" onclick="copyPrompt(this)">Copiar prompt</button>
+      </div>
+
+      <div class="notice sectiongap"><strong>MCP Read-Only (Fase 2):</strong> um endpoint MCP somente-leitura estará disponível em docs.atlascore.lat/mcp seguindo o padrão seguro do GBrain MCP da Elisa, sem acesso financeiro nem dados de tenants.</div>
+    </section>
+
+    <p class="footerline sectiongap">AtlasCore · MVP 1A Provider-first · Dados não financeiros · <a class="accesspill" href="/acesso/">Atlas ID</a></p>
+  </main>
+</div>
+<script>
+function copyPrompt(btn){
+  const card=btn.closest('.prompt-card');
+  const text=card.querySelector('.prompt-body').textContent;
+  navigator.clipboard.writeText(text).then(()=>{
+    const old=btn.textContent;btn.textContent='Copiado!';setTimeout(()=>btn.textContent=old,1200);
+  });
+}
+</script>
+</body>
+</html>

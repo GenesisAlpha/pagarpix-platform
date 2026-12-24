@@ -1,0 +1,113 @@
+# PagarPiX — AtlasCore Merchant API (llms-full.txt)
+
+Documentação completa para agentes de IA integrados com a API /v1 do AtlasCore Engine.
+
+## Identidade
+Produto: PagarPiX (pagarpix.org)
+Ecossistema: AtlasCore (atlascore.digital)
+Engine: https://api.atlascore.lat (schemaVersion: "015", BffEngineContextContract v1.2)
+Ambiente: demonstrativo (financialEnabled: false, REAL_OPS_ENABLED=false)
+
+## Autenticação & Assinatura de Contexto (v1-request-bound)
+
+Todas as operações protegidas exigem:
+1. `Authorization: Bearer at_<64_hex>` — chave da organização/tenant provisionada no Engine.
+2. `Idempotency-Key` / `externalId` estável entre retries em operações de escrita.
+3. Os 9 headers assinados `X-Atlas-*` (`X-Atlas-Context-Signature: v1=<hmac_sha256_hex>`) vinculados a método, rota, query canônica, `sha256(rawBody)`, produto, utilizador, tenant, organização, papel, timestamp (±60s) e nonce único (anti-replay 180s).
+
+## Cobranças Pix — POST /v1/charges
+
+Criar cobrança:
+```json
+{
+  "externalId": "order-2027-0001",
+  "amountMinor": 2500,
+  "currency": "BRL",
+  "brandSlug": "pagarpix",
+  "description": "Plano Mensal XPLAY",
+  "liquidAddressId": "cmxqa7rwd031101lrikjyglln"
+}
+```
+
+Regras:
+- Idempotência: repetir o mesmo `externalId` com o mesmo payload devolve 200 com o mesmo `checkoutToken`, `paymentCode` (QR/copia-e-cola persistido) e `expiresAt`, sem gerar nova cobrança. Payload divergente devolve 409 idempotency_conflict.
+- Resiliência: em timeout ou resultado ambíguo do PSP, o Engine registra `status: "ambiguous"` (202) e nunca reencaminha automaticamente para outro PSP; reconcilie pela mesma chave de idempotência.
+- Limites do piloto: exige `REAL_OPS_ENABLED=true` + organização na allowlist `REAL_OPS_TENANTS` + respeito aos tetos `PILOT_MAX_CHARGE_MINOR` e `PILOT_DAILY_VOLUME_MINOR`.
+
+## Checkout Multi-Brand Neutro — GET /v1/checkout-sessions/:token
+
+Público, sem exposição de identificadores internos (regra SEC-07):
+```json
+{
+  "schemaVersion": "1.0",
+  "mode": "live",
+  "status": "pending",
+  "amountMinor": 2500,
+  "currency": "BRL",
+  "brandSlug": "pagarpix",
+  "expiresAt": "2027-01-01T12:15:00.000Z",
+  "payment": {
+    "method": "pix",
+    "emvCopyPaste": "000201...",
+    "qrImageUrl": "https://...",
+    "expiresAt": "2027-01-01T12:15:00.000Z"
+  }
+}
+```
+Refresh devolve exatamente o mesmo QR Code, copia-e-cola e validade persistidos.
+
+## Links de Pagamento — /v1/payment-links
+
+POST /v1/payment-links: cria link fixed ou temporary (title, amountMinor, currency: "BRL", mode, brandSlug).
+GET /v1/payment-links: lista links isolados por tenant_id (FORCE ROW LEVEL SECURITY).
+
+## Webhooks Merchant Assinados — /v1/webhooks/endpoints
+
+1. Registe endpoint HTTPS público (porta 443, validado contra SSRF) via POST /v1/webhooks/endpoints. Segredo devolvido apenas na criação.
+2. Eventos: charge.created, charge.paid, charge.expired, charge.refunded. Entregue pelo outbox worker com retry exponencial.
+3. Headers: X-Atlas-Webhook-Id, X-Atlas-Webhook-Event, X-Atlas-Webhook-Timestamp, X-Atlas-Webhook-Signature: v1=<hex>.
+4. Verificação merchant:
+```js
+const expected = 'v1=' + crypto.createHmac('sha256', WEBHOOK_SECRET)
+  .update(`${headers['x-atlas-webhook-timestamp']}.${rawBody}`)
+  .digest('hex');
+// comparar com crypto.timingSafeEqual e validar janela <= 300s
+```
+
+## Extrato & Reconciliação
+
+GET /v1/ledger/statements: movimentos financeiros imutáveis (payment / refund, bruto, taxas verificadas e líquido).
+GET /v1/settlements/reconciliations: estado de liquidação por operação, confirmações Liquid e referência reconciliada.
+
+## Carteira Liquid Watch-Only — /v1/wallets
+
+Acompanhamento somente-leitura de endereços Liquid (Blech32). Nenhuma seed ou chave privada é solicitada ou armazenada no navegador.
+
+Regra anti-seed: nunca insira frases mnemônicas, chaves privadas ou seeds.
+
+## Códigos de Erro
+
+| Código | Significado | Ação |
+|--------|-------------|------|
+| 401 | Sessão Atlas ID necessária | Autenticar via /acesso/ |
+| 403 | Acesso negado pela política de organização/papel | Verificar RBAC e allowlist |
+| 409 | Conflito de idempotência | Usar o mesmo externalId e payload |
+| 501 | Endpoint não publicado no Engine | Verificar schemaVersion e contrato |
+| 503 | Operações desativadas ou Engine indisponível | Tentar novamente mais tarde |
+
+## Prompts para Agente de IA (copiar e colar)
+
+### Prompt 1 — Cobrança Pix + Checkout + Idempotência
+Atue como desenvolvedor de integração PagarPiX/AtlasCore. Preciso criar uma cobrança Pix via POST /v1/charges com idempotência (externalId), depois consultar o checkout público via GET /v1/checkout-sessions/:token para exibir QR Code e copia-e-cola ao cliente. O fluxo deve: (1) validar amountMinor em centavos, (2) usar Idempotency-Key estável entre retries, (3) tratar status "ambiguous" (202) sem duplicar cobranças, (4) exibir emvCopyPaste e qrImageUrl do checkout. Inclua verificação de headers X-Atlas-* e tratamento de erros 401/403/409/501/503.
+
+### Prompt 2 — Receptor de Webhook com HMAC-SHA256
+Implemente um endpoint receptor de webhooks AtlasCore (POST /webhooks/atlas) que verifique a assinatura X-Atlas-Webhook-Signature usando crypto.timingSafeEqual com a chave WEBHOOK_SECRET. Valide X-Atlas-Webhook-Timestamp (janela ≤ 300s), processe eventos charge.created/charge.paid/charge.expired/charge.refunded de forma idempotente (usando X-Atlas-Webhook-Id), e retorne 200 apenas após persistir com sucesso no banco local.
+
+### Prompt 3 — Links Fixos para Cursos/Eventos/Doações
+Crie um sistema de links de pagamento fixos (modelo reutilizável) via POST /v1/payment-links com mode=fixed para cursos, eventos e doações (AtlasClub, MyPets). Cada link deve ter title, amountMinor, currency=BRL, brandSlug. Exiba a lista de links ativos via GET /v1/payment-links isolados por tenant_id com RLS. Inclua geração de URL curta para compartilhamento e expiração opcional.
+
+### Prompt 4 — Carteira Liquid Watch-Only (sem seeds)
+Registre uma carteira Liquid Blech32 watch-only na AtlasWallet via GET /v1/wallets. Valide o endereço com o validador Blech32 (prefixo lq1/tlq1 para mainnet/testnet). Bloqueie explicitamente qualquer tentativa de inserir seeds, frases mnemônicas ou chaves privadas (regra anti-seed). Exiba saldo e histórico somente-leitura sem permitir envios diretos do navegador.
+
+## MCP Read-Only (Fase 2)
+Endpoint MCP somente-leitura em docs.atlascore.lat/mcp seguindo o padrão seguro do GBrain MCP da Elisa, sem acesso financeiro nem dados de tenants.

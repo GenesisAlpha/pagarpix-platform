@@ -1,7 +1,7 @@
 import {money,cents,createDraft,visibleStatus,simulateSettlement,cancelDraft,useFixedModel,guide,productLinks} from './app-model.mjs';
 import {getBrandTokens} from './shared/tokens.mjs';
 import {FINANCIAL_ACTION_SEPARATION,createActionFlowController,createWalletSelectorController,createConversionController} from './shared/headless-controllers.mjs';
-import {createVisualEngineRegistry,detectBrowserMotionEnv,attachMagicBentoSpotlight} from './shared/visual-adapters.mjs';
+import {createVisualEngineRegistry,detectBrowserMotionEnv,attachMagicBentoSpotlight,createSignalOrb} from './shared/visual-adapters.mjs';
 import {validateLiquidAddress,createMultichainNetworkRegistry,WalletWatchOnlyPsetClient,ConciergeClient} from './shared/sdk.mjs';
 import {CAPABILITY_TIERS,PRODUCT_CAPABILITY_MATRIX,ACCOUNT_SEGMENTS,ORG_ROLES,CONCIERGE_LAYERS,createDemoOrgContext,formatIdentityBadge,formatEngineStatusBadge} from './shared/app-shell.mjs';
 import {evaluateFinancialGate} from './shared/bff-guard.mjs';
@@ -31,7 +31,7 @@ const paths={'⌂':'<path d="m3 10 9-7 9 7v10h-6v-6H9v6H3z"/>','＋':'<path d="M
 const path=p=>'/app/#'+p, sym=s=>'<span class="symbol" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round">'+(paths[s]||paths['···'])+'</svg></span>';
 const navFor=id=>info.nav.find(x=>x[0]===id)||[id,'Mais','···'];
 const link=(p,label,cl='btn secondary')=>'<a class="'+cl+'" href="'+path(p)+'">'+esc(label)+'</a>';
-const logo=()=>'<a class="logo" href="'+path('inicio')+'"><img src="/assets/icon.svg" alt="" width="38" height="38">'+esc(info.name)+'</a>';
+const logo=()=>'<a class="logo" href="'+path('inicio')+'"><picture><source srcset="/assets/header-logo-pagar.webp" type="image/webp"><img src="/assets/header-logo-pagar.png" alt="" height="32" style="width:auto;height:32px;border-radius:0;flex-shrink:0" decoding="async" loading="eager"></picture>'+esc(info.name)+'</a>';
 const navLink=(id,p)=>{const n=navFor(id);return '<a class="navlink" href="'+path(id)+'"'+(id===p?' aria-current="page"':'')+'>'+sym(n[2])+'<span>'+n[1]+'</span></a>'};
 const rail=(name,code,active=false)=>'<span class="rail'+(active?' active':'')+'">'+esc(name)+(code?' <span class="currency">'+esc(code)+'</span>':'')+'</span>';
 const button=(label,action,cl='btn secondary',id='')=>'<button type="button" class="'+cl+'" data-action="'+esc(action)+'"'+(id?' data-id="'+esc(id)+'"':'')+'>'+esc(label)+'</button>';
@@ -55,7 +55,7 @@ function recent(kind){
   return rs.length?'<div class="rowlist">'+rs.map(row).join('')+'</div>':empty('≋','Nenhum registro nesta sessão','Os rascunhos e estados simulados aparecerão aqui.');
 }
 const contactButtons=()=>'<div class="inline sectiongap"><a class="btn secondary" href="https://wa.me/5562994432321?text='+encodeURIComponent('Olá! Gostaria de falar com a equipe '+info.name+'.')+'" target="_blank" rel="noopener noreferrer">WhatsApp · Brasil</a><a class="btn secondary" href="https://wa.me/351927436973?text='+encodeURIComponent('Olá! Gostaria de falar com a equipe '+info.name+'.')+'" target="_blank" rel="noopener noreferrer">WhatsApp · Portugal</a></div>';
-const conciergeCard=()=>'<section class="card concierge bento-card bento-side">'+sym('✦')+'<h2>Concierge</h2><p>Orientação (L1), consulta autorizada (L2) e encaminhamento humano. Ações financeiras permanecem bloqueadas.</p>'+link('assistente','Abrir assistente','btn primary')+'</section>';
+const conciergeCard=()=>'<div id="signal-orb-container" class="card concierge bento-card bento-side"></div>';
 function balance(){
   const label=brand==='pagar'?'Saldo disponível':brand==='wallet'?'Saldo total':'Saldo de ativos';
   return '<section class="card balance bento-card bento-wide"><div class="balance-top"><span>'+label+'</span>'+rail(brand==='pagar'?'Real brasileiro':brand==='wallet'?'Liquid Network':'Real brasileiro',brand==='wallet'?'MVP 1A':'BRL',brand==='wallet')+'</div><div><strong class="balance-value" id="balance">'+(hiddenBalance?'••••':'—')+'</strong><small>Nenhum saldo financeiro consultado · financialEnabled: false</small></div>'+button(hiddenBalance?'Mostrar saldo':'Ocultar saldo','privacy','btn small secondary')+'</section>';
@@ -185,6 +185,7 @@ function render({keepFocus=false}={}){
   const mobile=info.mobile.map(id=>{const n=navFor(id),active=id===p||(id==='mais'&&!info.mobile.includes(p));return '<a href="'+path(id)+'"'+(active?' aria-current="page"':'')+'>'+sym(n[2])+'<span>'+n[1]+'</span></a>'}).join('');
   const themeBtn=brand==='pagar'?button(darkTheme?'Claro':'Escuro','theme','btn small secondary'):'';
   root.innerHTML='<div class="shell"><aside class="side">'+logo()+'<div><p class="workspace">'+esc(info.tag)+' · '+esc(ctx.segment)+'</p><nav class="navlist" aria-label="Menu principal">'+nav+'</nav></div><div class="sidebottom"><a href="/acesso/">Gerir Atlas ID ↗</a><a href="/">Site institucional ↗</a><a href="https://atlascore.digital/">AtlasCore ↗</a></div></aside><main class="main"><header class="top"><div class="top-left">'+logo()+'<span class="session" id="session-label">'+esc(formatIdentityBadge(identity,false))+'</span><span class="engine-pill '+(engineState==='ok'?'ok':engineState==='degraded'||engineState==='unreachable'?'warn':'')+'" id="engine-label">'+esc(formatEngineStatusBadge(engineState))+'</span><span class="orgpill">'+esc(ctx.segment)+' · '+esc(ctx.roleLabel)+'</span></div><div class="top-right"><span class="badge flag-off">financialEnabled: false</span>'+themeBtn+button('Apps','products','btn small secondary')+button('Instalar','install','btn small secondary')+'</div></header><div class="heading"><div><h1 tabindex="-1">'+esc(title(p))+'</h1><p>'+(p==='inicio'?esc(info.tag)+' · MVP 1A Provider-first (MVP 1B nativo separado)':p==='assistente'?'Orientação, consulta autorizada e atendimento humano':'Ambiente de validação, sem operações financeiras reais')+'</p></div>'+(brand==='pagar'&&p==='inicio'?link('cobrancas','+ Criar cobrança','btn primary'):'')+'</div>'+content(p)+'<p class="footerline">AtlasCore · MVP 1A Provider-first · Dados não financeiros · <a class="accesspill" href="/acesso/">Atlas ID</a></p></main><nav class="bottom" aria-label="Navegação móvel">'+mobile+'</nav></div>';
+  const orbContainer=root.querySelector?.('#signal-orb-container');if(orbContainer){const orb=createSignalOrb({brand});orbContainer.replaceWith(orb.element);}
   document.title=title(p)+' · '+info.name;
   if(keepFocus)root.querySelector('h1')?.focus({preventScroll:true});
 }

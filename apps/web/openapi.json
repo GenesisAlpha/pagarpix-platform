@@ -1,0 +1,279 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "PagarPiX — AtlasCore Merchant API",
+    "version": "1.0.0",
+    "description": "API de cobranças Pix, checkout multi-brand neutro, links de pagamento e webhooks assinados HMAC-SHA256 para o ecossistema AtlasCore. Ambiente demonstrativo (financialEnabled: false).",
+    "contact": {
+      "name": "AtlasCore Suporte",
+      "url": "https://atlascore.digital/"
+    },
+    "license": {
+      "name": "Proprietário",
+      "url": "https://atlascore.digital/termos"
+    }
+  },
+  "servers": [
+    {
+      "url": "https://api.atlascore.lat",
+      "description": "AtlasCore Engine (server-to-server / BFF)"
+    }
+  ],
+  "paths": {
+    "/v1/charges": {
+      "post": {
+        "summary": "Criar cobrança Pix",
+        "operationId": "createCharge",
+        "tags": ["cobrancas"],
+        "security": [{"bearerAuth": []}],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["externalId", "amountMinor", "currency", "brandSlug"],
+                "properties": {
+                  "externalId": {"type": "string", "description": "Chave de idempotência estável entre retries"},
+                  "amountMinor": {"type": "integer", "description": "Valor em centavos (menor unidade da moeda)"},
+                  "currency": {"type": "string", "enum": ["BRL"], "example": "BRL"},
+                  "brandSlug": {"type": "string", "enum": ["pagarpix", "depix"], "example": "pagarpix"},
+                  "description": {"type": "string", "description": "Descrição da cobrança"},
+                  "liquidAddressId": {"type": "string", "description": "ID do endereço Liquid de destino da liquidação"}
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Cobrança criada ou idempotentemente recuperada",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "checkoutToken": {"type": "string"},
+                    "paymentCode": {"type": "string"},
+                    "expiresAt": {"type": "string", "format": "date-time"},
+                    "status": {"type": "string"}
+                  }
+                }
+              }
+            }
+          },
+          "409": {"description": "Conflito de idempotência (payload divergente)"},
+          "401": {"description": "Não autenticado"},
+          "403": {"description": "Acesso negado por política de organização/papel"},
+          "503": {"description": "Operações desativadas"}
+        }
+      }
+    },
+    "/v1/checkout-sessions/{token}": {
+      "get": {
+        "summary": "Consultar checkout público neutro",
+        "operationId": "getCheckoutSession",
+        "tags": ["checkout"],
+        "parameters": [
+          {
+            "name": "token",
+            "in": "path",
+            "required": true,
+            "schema": {"type": "string", "pattern": "^chk_[a-f0-9]{64}$"},
+            "description": "Token da sessão de checkout (sem identificadores internos)"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Projeção pública do checkout",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "schemaVersion": {"type": "string", "example": "1.0"},
+                    "mode": {"type": "string", "example": "live"},
+                    "status": {"type": "string", "example": "pending"},
+                    "amountMinor": {"type": "integer"},
+                    "currency": {"type": "string", "example": "BRL"},
+                    "brandSlug": {"type": "string", "example": "pagarpix"},
+                    "expiresAt": {"type": "string", "format": "date-time"},
+                    "payment": {
+                      "type": "object",
+                      "properties": {
+                        "method": {"type": "string", "example": "pix"},
+                        "emvCopyPaste": {"type": "string"},
+                        "qrImageUrl": {"type": "string", "format": "uri"},
+                        "expiresAt": {"type": "string", "format": "date-time"}
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {"description": "Sessão não encontrada"}
+        }
+      }
+    },
+    "/v1/payment-links": {
+      "post": {
+        "summary": "Criar link de pagamento",
+        "operationId": "createPaymentLink",
+        "tags": ["payment-links"],
+        "security": [{"bearerAuth": []}],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["title", "amountMinor", "currency", "mode", "brandSlug"],
+                "properties": {
+                  "title": {"type": "string"},
+                  "amountMinor": {"type": "integer"},
+                  "currency": {"type": "string", "enum": ["BRL"]},
+                  "mode": {"type": "string", "enum": ["fixed", "temporary"]},
+                  "brandSlug": {"type": "string", "enum": ["pagarpix", "depix"]}
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {"description": "Link criado"},
+          "401": {"description": "Não autenticado"},
+          "403": {"description": "Acesso negado"}
+        }
+      },
+      "get": {
+        "summary": "Listar links de pagamento (isolados por tenant)",
+        "operationId": "listPaymentLinks",
+        "tags": ["payment-links"],
+        "security": [{"bearerAuth": []}],
+        "responses": {
+          "200": {"description": "Lista de links"},
+          "401": {"description": "Não autenticado"},
+          "403": {"description": "Acesso negado"}
+        }
+      }
+    },
+    "/v1/webhooks/endpoints": {
+      "post": {
+        "summary": "Registrar endpoint de webhook merchant",
+        "operationId": "registerWebhook",
+        "tags": ["webhooks"],
+        "security": [{"bearerAuth": []}],
+        "responses": {
+          "201": {
+            "description": "Webhook registrado (segredo devolvido apenas na criação)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "webhookSecret": {"type": "string", "description": "Segredo de assinatura HMAC-SHA256 (apenas na criação)"},
+                    "endpointId": {"type": "string"}
+                  }
+                }
+              }
+            }
+          },
+          "401": {"description": "Não autenticado"},
+          "403": {"description": "Acesso negado"}
+        }
+      },
+      "get": {
+        "summary": "Listar endpoints de webhook (segredo mascarado)",
+        "operationId": "listWebhooks",
+        "tags": ["webhooks"],
+        "security": [{"bearerAuth": []}],
+        "responses": {
+          "200": {"description": "Lista de endpoints"},
+          "401": {"description": "Não autenticado"},
+          "403": {"description": "Acesso negado"}
+        }
+      }
+    },
+    "/v1/ledger/statements": {
+      "get": {
+        "summary": "Extrato financeiro imutável",
+        "operationId": "getLedgerStatements",
+        "tags": ["ledger"],
+        "security": [{"bearerAuth": []}],
+        "responses": {
+          "200": {"description": "Movimentos financeiros"},
+          "401": {"description": "Não autenticado"},
+          "403": {"description": "Acesso negado"}
+        }
+      }
+    },
+    "/v1/settlements/reconciliations": {
+      "get": {
+        "summary": "Reconciliação de liquidação",
+        "operationId": "getReconciliations",
+        "tags": ["settlements"],
+        "security": [{"bearerAuth": []}],
+        "responses": {
+          "200": {"description": "Estado de liquidação por operação"},
+          "401": {"description": "Não autenticado"},
+          "403": {"description": "Acesso negado"}
+        }
+      }
+    },
+    "/v1/wallets": {
+      "get": {
+        "summary": "Carteira Liquid watch-only",
+        "operationId": "getWallets",
+        "tags": ["wallets"],
+        "security": [{"bearerAuth": []}],
+        "responses": {
+          "200": {
+            "description": "Carteiras watch-only (sem seeds)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "wallets": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "address": {"type": "string", "example": "lq1qq..."},
+                          "network": {"type": "string", "example": "liquid-mainnet"},
+                          "mode": {"type": "string", "example": "watch-only"}
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {"description": "Não autenticado"},
+          "403": {"description": "Acesso negado"}
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "bearerAuth": {
+        "type": "http",
+        "scheme": "bearer",
+        "bearerFormat": "at_<64_hex>",
+        "description": "Chave de organização/tenant provisionada no AtlasCore Engine"
+      }
+    }
+  },
+  "tags": [
+    {"name": "cobrancas", "description": "Cobranças Pix"},
+    {"name": "checkout", "description": "Checkout multi-brand neutro"},
+    {"name": "payment-links", "description": "Links de pagamento fixos/temporários"},
+    {"name": "webhooks", "description": "Webhooks merchant assinados HMAC-SHA256"},
+    {"name": "ledger", "description": "Extrato financeiro imutável"},
+    {"name": "settlements", "description": "Reconciliação de liquidação"},
+    {"name": "wallets", "description": "Carteira Liquid watch-only"}
+  ]
+}

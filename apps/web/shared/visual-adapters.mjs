@@ -153,3 +153,198 @@ export function attachMagicBentoSpotlight(rootEl, env = detectBrowserMotionEnv()
   rootEl.addEventListener('pointermove', onMove, { passive: true });
   return () => rootEl.removeEventListener('pointermove', onMove);
 }
+
+/**
+ * Signal Orb — Concierge IA ao vivo (substitui card estático).
+ * Estados: idle, listening, thinking, responding, dlp-blocked.
+ * CSP-safe: CSS/JS inline, sem CDN, sem unsafe-inline.
+ * Pausa quando document.hidden ou prefers-reduced-motion.
+ */
+export function createSignalOrb({ brand = 'wallet', onStateChange } = {}) {
+  const brandColors = {
+    wallet: { idle: '#18d4fa', listening: '#0645f2', thinking: '#7dd3fc', responding: '#18d4fa', blocked: '#ff8a80' },
+    depix: { idle: '#00dfc7', listening: '#008d82', thinking: '#67e8e9', responding: '#00dfc7', blocked: '#ffc7a5' },
+    pagar: { idle: '#18ec98', listening: '#047857', thinking: '#34d399', responding: '#18ec98', blocked: '#ffc7a5' },
+  };
+  const colors = brandColors[brand] || brandColors.wallet;
+
+  const orb = document.createElement('div');
+  orb.className = 'signal-orb';
+  orb.setAttribute('aria-label', 'Concierge IA');
+  orb.setAttribute('role', 'status');
+  orb.innerHTML = `
+    <div class="orb-core"></div>
+    <div class="orb-ring"></div>
+    <div class="orb-pulse"></div>
+    <div class="orb-label">Concierge IA</div>
+  `;
+
+  let state = 'idle';
+  let animationFrame = null;
+
+  const setState = (newState) => {
+    if (newState === state) return;
+    state = newState;
+    orb.dataset.state = state;
+    orb.setAttribute('aria-label', `Concierge IA · ${stateLabel(state)}`);
+    if (onStateChange) onStateChange(state);
+  };
+
+  const stateLabel = (s) => ({ idle: 'ocioso', listening: 'ouvindo', thinking: 'processando', responding: 'respondendo', blocked: 'bloqueado' }[s] || s);
+
+  const render = (t) => {
+    if (document.hidden) { animationFrame = null; return; }
+    const core = orb.querySelector('.orb-core');
+    const ring = orb.querySelector('.orb-ring');
+    const pulse = orb.querySelector('.orb-pulse');
+
+    switch (state) {
+      case 'idle':
+        core.style.boxShadow = `0 0 20px ${colors.idle}`;
+        ring.style.opacity = '0.4';
+        ring.style.transform = `scale(${1 + Math.sin(t * 0.002) * 0.05})`;
+        pulse.style.opacity = '0';
+        break;
+      case 'listening':
+        core.style.boxShadow = `0 0 30px ${colors.listening}, 0 0 60px ${colors.listening}`;
+        ring.style.opacity = '0.8';
+        ring.style.transform = `scale(${1 + Math.sin(t * 0.004) * 0.15})`;
+        pulse.style.opacity = '0.6';
+        pulse.style.transform = `scale(${1 + Math.sin(t * 0.003) * 0.3})`;
+        break;
+      case 'thinking':
+        core.style.boxShadow = `0 0 25px ${colors.thinking}`;
+        ring.style.opacity = '1';
+        ring.style.transform = `rotate(${t * 0.1}deg) scale(1.1)`;
+        pulse.style.opacity = '0.4';
+        break;
+      case 'responding':
+        core.style.boxShadow = `0 0 35px ${colors.responding}`;
+        ring.style.opacity = '0.9';
+        ring.style.transform = `scale(${1 + Math.sin(t * 0.005) * 0.1})`;
+        pulse.style.opacity = '0.5';
+        break;
+      case 'dlp-blocked':
+        core.style.boxShadow = `0 0 20px ${colors.blocked}`;
+        ring.style.opacity = '0.5';
+        ring.style.transform = `scale(1)`;
+        pulse.style.opacity = '0';
+        break;
+    }
+    animationFrame = requestAnimationFrame(render);
+  };
+
+  const start = () => { if (!document.hidden) animationFrame = requestAnimationFrame(render); };
+  const stop = () => { if (animationFrame) cancelAnimationFrame(animationFrame); animationFrame = null; };
+
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) stop(); else start();
+  });
+  window.matchMedia('(prefers-reduced-motion: reduce)').addEventListener('change', () => {
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) stop(); else start();
+  });
+
+  start();
+
+  return Object.freeze({
+    element: orb,
+    setState,
+    state: () => state,
+    destroy: () => { stop(); orb.remove(); },
+  });
+}
+
+/**
+ * Specular Button — CTA com highlight especular metálico seguindo o ponteiro.
+ * CSP-safe: CSS/JS inline, sem CDN, sem unsafe-inline.
+ * Fallback estático em touch/reduced-motion.
+ */
+export function createSpecularButton({ label, onClick, variant = 'primary', disabled = false } = {}) {
+  const btn = document.createElement('button');
+  btn.type = 'button';
+  btn.className = `btn specular-btn ${variant}`;
+  btn.disabled = disabled;
+  btn.textContent = label;
+  if (onClick) btn.addEventListener('click', onClick);
+
+  const handleMove = (e) => {
+    if (disabled || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const rect = btn.getBoundingClientRect();
+    const x = ((e.clientX - rect.left) / rect.width) * 100;
+    const y = ((e.clientY - rect.top) / rect.height) * 100;
+    btn.style.setProperty('--specular-x', `${x}%`);
+    btn.style.setProperty('--specular-y', `${y}%`);
+  };
+
+  btn.addEventListener('pointermove', handleMove, { passive: true });
+  btn.addEventListener('mouseleave', () => {
+    btn.style.removeProperty('--specular-x');
+    btn.style.removeProperty('--specular-y');
+  });
+
+  return Object.freeze({
+    element: btn,
+    setDisabled: (d) => { btn.disabled = d; disabled = d; },
+    destroy: () => { btn.removeEventListener('pointermove', handleMove); btn.remove(); },
+  });
+}
+
+/**
+ * Activity Ribbon — linha de atividade recente com tabular-nums e alto contraste.
+ * CSP-safe: CSS/JS inline, sem CDN.
+ */
+export function createActivityRibbon({ items = [], title = 'Atividade recente' } = {}) {
+  const container = document.createElement('div');
+  container.className = 'activity-ribbon';
+  container.innerHTML = `
+    <div class="ribbon-header"><h3>${title}</h3></div>
+    <div class="ribbon-list">${items.map(it => `
+      <div class="ribbon-item">
+        <span class="ribbon-time">${it.time || ''}</span>
+        <span class="ribbon-symbol">${it.symbol || '≋'}</span>
+        <span class="ribbon-title">${it.title || ''}</span>
+        <span class="ribbon-value">${it.value || ''}</span>
+        <span class="ribbon-state ${it.state || ''}">${it.stateLabel || ''}</span>
+      </div>
+    `).join('')}</div>
+  `;
+
+  return Object.freeze({
+    element: container,
+    updateItems: (newItems) => {
+      container.querySelector('.ribbon-list').innerHTML = newItems.map(it => `
+        <div class="ribbon-item">
+          <span class="ribbon-time">${it.time || ''}</span>
+          <span class="ribbon-symbol">${it.symbol || '≋'}</span>
+          <span class="ribbon-title">${it.title || ''}</span>
+          <span class="ribbon-value">${it.value || ''}</span>
+          <span class="ribbon-state ${it.state || ''}">${it.stateLabel || ''}</span>
+        </div>
+      `).join('');
+    },
+    destroy: () => container.remove(),
+  });
+}
+
+/**
+ * Pixel Card — card de destaque para Magic Bento (não usar em valores financeiros).
+ * CSP-safe: CSS/JS inline, sem CDN.
+ */
+export function createPixelCard({ title, subtitle, icon = '⌘', onClick } = {}) {
+  const card = document.createElement('div');
+  card.className = 'pixel-card';
+  card.innerHTML = `
+    <div class="pixel-icon">${icon}</div>
+    <div class="pixel-content">
+      <div class="pixel-title">${title}</div>
+      <div class="pixel-subtitle">${subtitle || ''}</div>
+    </div>
+  `;
+  if (onClick) card.addEventListener('click', onClick);
+  card.style.cursor = onClick ? 'pointer' : 'default';
+
+  return Object.freeze({
+    element: card,
+    destroy: () => card.remove(),
+  });
+}

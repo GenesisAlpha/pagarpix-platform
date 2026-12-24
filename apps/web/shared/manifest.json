@@ -3,32 +3,32 @@
     "version":  "1.1.0",
     "canonicalRef":  "AtlasGlobal-Tech/atlascore-docs@contracts/v1/shared-modules-manifest.v1.1.0.json",
     "program":  "AC-EXEC-001 / MVP 1A Provider-first",
-    "updatedAt":  "2026-12-22",
-    "policy":  "Controlled mirroring during incremental B-\u003eC migration. CI verifies exact SHA-256 match against this v1.1.0 manifest.",
+    "updatedAt":  "2026-12-23",
+    "policy":  "Controlled mirroring during incremental B->C migration. CI verifies exact SHA-256 match against this v1.1.0 manifest.",
     "modules":  {
                     "app-shell.mjs":  {
-                                          "sha256":  "6fffbb18243e9fe995e5e7557b5589fc757de6cbfc50e8732573af23257962c1",
-                                          "bytes":  6133
+                                          "sha256":  "471eba83ea5a72b84edad94f6baaa015e8c78fc826b6b5d0fdd301fba3fbd595",
+                                          "bytes":  6229
                                       },
                     "bff-guard.mjs":  {
-                                          "sha256":  "9bc6f018cec934efba8777aa88d17df816eb59e40f01bb6d9fc2cb61999ae034",
-                                          "bytes":  2487
+                                          "sha256":  "68ac416909e162074a44cb78c74ba7b52ea06cab6066cd0f45b0e151596df58e",
+                                          "bytes":  2545
                                       },
                     "headless-controllers.mjs":  {
-                                                     "sha256":  "6aa33d1db7f8b68890bec532f0f2427f39c6171a2e45e6e32fb8eab512c33e82",
-                                                     "bytes":  9066
-                                                 },
+                                                      "sha256":  "b56e26f29af58e0b5dcd5b4176afb7c28983fd5902a79ea5cf9a4b415623f496",
+                                                      "bytes":  9303
+                                                  },
                     "sdk.mjs":  {
-                                    "sha256":  "ca6bedfd7a1fe5297bcaaf97b139212a65c9db07bc39fb384548602303a01731",
-                                    "bytes":  7951
-                                },
+                                     "sha256":  "ce1262c410ef689e1b6b9a396608c4052d70152dbdbf40d8aa504fb2326b9694",
+                                     "bytes":  8178
+                                 },
                     "tokens.mjs":  {
-                                       "sha256":  "21badd4cb97ae5e03680cbe58d45d5b03dc1d76eb981ee7a08ec326f6c694fee",
-                                       "bytes":  4553
-                                   },
+                                        "sha256":  "f05a37b7abe9f6bfb617f7011699cec8a09c88d841e7dc3310351744178a298b",
+                                        "bytes":  4718
+                                    },
                     "visual-adapters.mjs":  {
-                                                "sha256":  "a50a4eb918ac7a2d4c7063cbe38f24e0e5210300055b60b17da9eed6f7e71ec0",
-                                                "bytes":  6052
-                                            }
+                                                 "sha256":  "cbac38f6e2739b8ee31078d2502884325ae7398059fc10fe13fb60a4133246f0",
+                                                 "bytes":  13741
+                                             }
                 }
 }

@@ -1,0 +1,36 @@
+# PagarPiX — AtlasCore Merchant API
+
+Portal de desenvolvedores para integração com a API /v1 do AtlasCore Engine.
+
+Ambiente: demonstrativo (financialEnabled: false)
+Base URL: https://api.atlascore.lat
+schemaVersion: "015"
+
+## Seções
+- /developers/ — Portal completo (HTML)
+- /llms-full.txt — Documentação completa para IA
+- /openapi.json — Especificação OpenAPI 3.1
+
+## Endpoints principais
+POST /v1/charges — Criar cobrança Pix
+GET /v1/checkout-sessions/:token — Checkout público neutro
+POST /v1/payment-links — Criar link de pagamento
+GET /v1/payment-links — Listar links (RLS por tenant)
+POST /v1/webhooks/endpoints — Registrar webhook merchant
+GET /v1/ledger/statements — Extrato imutável
+GET /v1/settlements/reconciliations — Reconciliação de liquidação
+GET /v1/wallets — Carteira Liquid watch-only
+
+## Autenticação
+Authorization: Bearer at_<64_hex>
+Idempotency-Key / externalId estável
+Headers X-Atlas-* assinados (HMAC-SHA256)
+
+## Prompts para Agente de IA
+1. Cobrança Pix + Checkout + Idempotência
+2. Receptor Webhook HMAC-SHA256
+3. Links Fixos para Cursos/Eventos/Doações
+4. Carteira Liquid Watch-Only (sem seeds)
+
+## Limites do piloto
+REAL_OPS_ENABLED=false — sem operações financeiras reais
