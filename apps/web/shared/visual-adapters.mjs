@@ -159,6 +159,7 @@ export function attachMagicBentoSpotlight(rootEl, env = detectBrowserMotionEnv()
  * Estados: idle, listening, thinking, responding, dlp-blocked.
  * CSP-safe: CSS/JS inline, sem CDN, sem unsafe-inline.
  * Pausa quando document.hidden ou prefers-reduced-motion.
+ * Animação orgânica e fluida inspirada em react-bits signal-orb.
  */
 export function createSignalOrb({ brand = 'wallet', onStateChange } = {}) {
   const brandColors = {
@@ -174,13 +175,16 @@ export function createSignalOrb({ brand = 'wallet', onStateChange } = {}) {
   orb.setAttribute('role', 'status');
   orb.innerHTML = `
     <div class="orb-core"></div>
-    <div class="orb-ring"></div>
-    <div class="orb-pulse"></div>
+    <div class="orb-glow"></div>
+    <div class="orb-ring-inner"></div>
+    <div class="orb-ring-outer"></div>
+    <div class="orb-particles"></div>
     <div class="orb-label">Concierge IA</div>
   `;
 
   let state = 'idle';
   let animationFrame = null;
+  const startTime = performance.now();
 
   const setState = (newState) => {
     if (newState === state) return;
@@ -194,54 +198,96 @@ export function createSignalOrb({ brand = 'wallet', onStateChange } = {}) {
 
   const render = (t) => {
     if (document.hidden) { animationFrame = null; return; }
+    const elapsed = (t - startTime) / 1000;
     const core = orb.querySelector('.orb-core');
-    const ring = orb.querySelector('.orb-ring');
-    const pulse = orb.querySelector('.orb-pulse');
+    const glow = orb.querySelector('.orb-glow');
+    const ringInner = orb.querySelector('.orb-ring-inner');
+    const ringOuter = orb.querySelector('.orb-ring-outer');
+    const particles = orb.querySelector('.orb-particles');
+
+    const c = Math.cos(elapsed * 2);
+    const s = Math.sin(elapsed * 2);
 
     switch (state) {
-      case 'idle':
-        core.style.boxShadow = `0 0 20px ${colors.idle}`;
-        ring.style.opacity = '0.4';
-        ring.style.transform = `scale(${1 + Math.sin(t * 0.002) * 0.05})`;
-        pulse.style.opacity = '0';
+      case 'idle': {
+        const pulse = 0.6 + Math.sin(elapsed * 1.5) * 0.2;
+        core.style.opacity = pulse;
+        core.style.boxShadow = `0 0 ${16 + Math.sin(elapsed) * 8}px ${colors.idle}`;
+        glow.style.opacity = 0.3 + Math.sin(elapsed * 0.8) * 0.2;
+        glow.style.boxShadow = `0 0 ${40 + Math.sin(elapsed * 1.2) * 20}px ${colors.idle}`;
+        ringInner.style.opacity = 0.3;
+        ringInner.style.transform = `scale(${1 + Math.sin(elapsed * 0.5) * 0.05})`;
+        ringOuter.style.opacity = 0.2;
+        ringOuter.style.transform = `scale(${1 + Math.sin(elapsed * 0.3) * 0.08})`;
+        particles.style.opacity = 0.3;
         break;
-      case 'listening':
-        core.style.boxShadow = `0 0 30px ${colors.listening}, 0 0 60px ${colors.listening}`;
-        ring.style.opacity = '0.8';
-        ring.style.transform = `scale(${1 + Math.sin(t * 0.004) * 0.15})`;
-        pulse.style.opacity = '0.6';
-        pulse.style.transform = `scale(${1 + Math.sin(t * 0.003) * 0.3})`;
+      }
+      case 'listening': {
+        const pulse = 0.7 + Math.sin(elapsed * 3) * 0.3;
+        core.style.opacity = pulse;
+        core.style.boxShadow = `0 0 ${20 + Math.sin(elapsed * 2) * 10}px ${colors.listening}, 0 0 ${40 + Math.sin(elapsed * 2) * 20}px ${colors.listening}`;
+        glow.style.opacity = 0.5;
+        glow.style.boxShadow = `0 0 ${60 + Math.sin(elapsed * 2.5) * 30}px ${colors.listening}`;
+        ringInner.style.opacity = 0.8;
+        ringInner.style.transform = `scale(${1 + Math.sin(elapsed * 4) * 0.15})`;
+        ringOuter.style.opacity = 0.6;
+        ringOuter.style.transform = `scale(${1 + Math.sin(elapsed * 3) * 0.2})`;
+        particles.style.opacity = 0.7;
         break;
-      case 'thinking':
+      }
+      case 'thinking': {
+        const rotate = elapsed * 40;
+        core.style.opacity = 0.8;
         core.style.boxShadow = `0 0 25px ${colors.thinking}`;
-        ring.style.opacity = '1';
-        ring.style.transform = `rotate(${t * 0.1}deg) scale(1.1)`;
-        pulse.style.opacity = '0.4';
+        glow.style.opacity = 0.4;
+        glow.style.boxShadow = `0 0 50px ${colors.thinking}`;
+        ringInner.style.opacity = 1;
+        ringInner.style.transform = `rotate(${rotate}deg) scale(1.1)`;
+        ringOuter.style.opacity = 0.5;
+        ringOuter.style.transform = `rotate(${-rotate * 0.5}deg) scale(1.05)`;
+        particles.style.opacity = 0.5;
         break;
-      case 'responding':
-        core.style.boxShadow = `0 0 35px ${colors.responding}`;
-        ring.style.opacity = '0.9';
-        ring.style.transform = `scale(${1 + Math.sin(t * 0.005) * 0.1})`;
-        pulse.style.opacity = '0.5';
+      }
+      case 'responding': {
+        const pulse = 0.7 + Math.sin(elapsed * 2.5) * 0.2;
+        core.style.opacity = pulse;
+        core.style.boxShadow = `0 0 ${30 + Math.sin(elapsed * 2) * 10}px ${colors.responding}`;
+        glow.style.opacity = 0.6;
+        glow.style.boxShadow = `0 0 ${70 + Math.sin(elapsed * 1.5) * 30}px ${colors.responding}`;
+        ringInner.style.opacity = 0.9;
+        ringInner.style.transform = `scale(${1 + Math.sin(elapsed * 3) * 0.1})`;
+        ringOuter.style.opacity = 0.7;
+        ringOuter.style.transform = `scale(${1 + Math.sin(elapsed * 2) * 0.15})`;
+        particles.style.opacity = 0.6;
         break;
-      case 'dlp-blocked':
+      }
+      case 'dlp-blocked': {
+        core.style.opacity = 0.6;
         core.style.boxShadow = `0 0 20px ${colors.blocked}`;
-        ring.style.opacity = '0.5';
-        ring.style.transform = `scale(1)`;
-        pulse.style.opacity = '0';
+        glow.style.opacity = 0.2;
+        glow.style.boxShadow = `0 0 30px ${colors.blocked}`;
+        ringInner.style.opacity = 0.4;
+        ringInner.style.transform = 'scale(1)';
+        ringOuter.style.opacity = 0.3;
+        ringOuter.style.transform = 'scale(1)';
+        particles.style.opacity = 0.2;
         break;
+      }
     }
     animationFrame = requestAnimationFrame(render);
   };
 
-  const start = () => { if (!document.hidden) animationFrame = requestAnimationFrame(render); };
+  const start = () => {
+    if (!document.hidden) animationFrame = requestAnimationFrame(render);
+  };
   const stop = () => { if (animationFrame) cancelAnimationFrame(animationFrame); animationFrame = null; };
 
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) stop(); else start();
   });
-  window.matchMedia('(prefers-reduced-motion: reduce)').addEventListener('change', () => {
-    if (matchMedia('(prefers-reduced-motion: reduce)').matches) stop(); else start();
+  const reduced = window.matchMedia('(prefers-reduced-motion: reduce)');
+  reduced.addEventListener('change', () => {
+    if (reduced.matches) stop(); else start();
   });
 
   start();
@@ -250,7 +296,7 @@ export function createSignalOrb({ brand = 'wallet', onStateChange } = {}) {
     element: orb,
     setState,
     state: () => state,
-    destroy: () => { stop(); orb.remove(); },
+    destroy: () => { stop(); document.removeEventListener('visibilitychange', () => {}); reduced.removeEventListener('change', () => {}); orb.remove(); },
   });
 }
 

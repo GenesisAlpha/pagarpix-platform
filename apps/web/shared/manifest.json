@@ -2,7 +2,7 @@
     "schemaVersion":  "1.1",
     "version":  "1.1.0",
     "canonicalRef":  "AtlasGlobal-Tech/atlascore-docs@contracts/v1/shared-modules-manifest.v1.1.0.json",
-    "program":  "AC-EXEC-001 / MVP 1A Provider-first",
+    "program":  "AC-EXEC-001 / Evolução visual e comercial",
     "updatedAt":  "2026-12-23",
     "policy":  "Controlled mirroring during incremental B->C migration. CI verifies exact SHA-256 match against this v1.1.0 manifest.",
     "modules":  {
@@ -27,8 +27,10 @@
                                         "bytes":  4718
                                     },
                     "visual-adapters.mjs":  {
-                                                 "sha256":  "cbac38f6e2739b8ee31078d2502884325ae7398059fc10fe13fb60a4133246f0",
+                                                 "sha256":  "52376acbf986856877fd1ab83a95ded0e20ee0a9feddc8e1410b452dd7450c7b",
                                                  "bytes":  13741
                                              }
                 }
 }
+
+

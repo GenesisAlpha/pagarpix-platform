@@ -5,15 +5,15 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="index,follow">
 <meta name="theme-color" content="#071714">
-<meta name="description" content="Portal de desenvolvedores PagarPiX — API de cobranças Pix, checkout multi-brand, links de pagamento e webhooks assinados HMAC-SHA256. Ambiente demonstrativo (financialEnabled: false).">
-<title>Desenvolvedores · PagarPiX</title>
+<meta name="description" content="Portal de desenvolvedores PagarPix — API de cobranças Pix, checkout multi-brand, links de pagamento e webhooks assinados HMAC-SHA256. Ambiente demonstrativo (financialEnabled: false).">
+<title>Desenvolvedores · PagarPix</title>
 <link rel="icon" href="/assets/icon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="/developers.css">
 </head>
 <body>
 <div class="shell">
   <aside class="side">
-    <a class="logo" href="/"><picture><source srcset="/assets/header-logo-pagar.webp" type="image/webp"><img src="/assets/header-logo-pagar.png" alt="" height="32" style="width:auto;height:32px;border-radius:0;flex-shrink:0;display:block"></picture><span>PagarPiX</span></a>
+    <a class="logo" href="/" aria-label="PagarPix"><picture><source srcset="/assets/header-logo-pagar.webp" type="image/webp"><img src="/assets/header-logo-pagar.png" alt="" height="32" style="width:auto;height:32px;border-radius:0;flex-shrink:0;display:block"></picture></a>
     <div class="workspace">Portal de API · Merchant</div>
     <nav class="navlist" aria-label="Navegação do portal">
       <a class="navlink" href="#visao-geral"><span class="symbol">⌂</span><span>Visão geral</span></a>
@@ -36,9 +36,7 @@
   <main class="main">
     <header class="top">
       <div class="top-left">
-        <a class="logo" href="/"><picture><source srcset="/assets/header-logo-pagar.webp" type="image/webp"><img src="/assets/header-logo-pagar.png" alt="" height="28" style="width:auto;height:28px;border-radius:0;flex-shrink:0;display:block"></picture><span>PagarPiX</span></a>
-        <span class="badge flag-off">financialEnabled: false</span>
-        <span class="engine-pill">Engine · sandbox</span>
+        <a class="logo" href="/" aria-label="PagarPix"><picture><source srcset="/assets/header-logo-pagar.webp" type="image/webp"><img src="/assets/header-logo-pagar.png" alt="" height="28" style="width:auto;height:28px;border-radius:0;flex-shrink:0;display:block"></picture></a>
       </div>
       <div class="top-right">
         <a class="btn primary" href="#agente-ia">Prompts para Agente de IA</a>
@@ -65,7 +63,10 @@
         <li><code>Idempotency-Key</code> / <code>externalId</code> estável entre retries em operações de escrita.</li>
         <li>Os 9 headers assinados <code>X-Atlas-*</code> (<code>X-Atlas-Context-Signature: v1=&lt;hmac_sha256_hex&gt;</code>) vinculados a método, rota, query canônica, <code>sha256(rawBody)</code>, produto, utilizador, tenant, organização, papel, timestamp (±60s) e nonce único (anti-replay 180s).</li>
       </ul>
-      <div class="code sectiongap">POST /v1/charges\nAuthorization: Bearer at_...\nX-Atlas-Context-Signature: v1=...\nIdempotency-Key: order-2027-0001</div>
+      <div class="code sectiongap"><pre style="margin:0;font:12px/1.6 ui-monospace,'SFMono-Regular',Menlo,Consolas,monospace">POST /v1/charges
+Authorization: Bearer at_...
+X-Atlas-Context-Signature: v1=...
+Idempotency-Key: order-2027-0001</pre></div>
     </section>
 
     <section id="cobrancas" class="card sectiongap">
@@ -171,7 +172,7 @@
       <div class="notice sectiongap"><strong>MCP Read-Only (Fase 2):</strong> um endpoint MCP somente-leitura estará disponível em docs.atlascore.lat/mcp seguindo o padrão seguro do GBrain MCP da Elisa, sem acesso financeiro nem dados de tenants.</div>
     </section>
 
-    <p class="footerline sectiongap">AtlasCore · MVP 1A Provider-first · Dados não financeiros · <a class="accesspill" href="/acesso/">Atlas ID</a></p>
+    <p class="footerline sectiongap">AtlasCore · Experiência integrada · Dados não financeiros · <a class="accesspill" href="/acesso/">Atlas ID</a></p>
   </main>
 </div>
 <script>
