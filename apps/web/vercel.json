@@ -2,6 +2,16 @@
   "framework": null,
   "buildCommand": "npm test && npm run build",
   "outputDirectory": "dist",
+  "rewrites": [
+    {
+      "source": "/developers/",
+      "destination": "/developers.html"
+    },
+    {
+      "source": "/developers",
+      "destination": "/developers.html"
+    }
+  ],
   "headers": [
     {
       "source": "/(.*)",
