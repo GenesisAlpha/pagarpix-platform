@@ -1,5 +1,5 @@
 import {mkdir,copyFile,rm,cp,readFile,writeFile} from 'node:fs/promises';
-const assets = ["index.html", "experience.css", "experience.js", "brand-config.js", "motion.js", "amount.js"];
+const assets = ["index.html", "experience.css", "experience.js", "brand-config.js", "motion.js", "amount.js", "REACT-BITS-LICENSE.txt"];
 await rm('dist',{recursive:true,force:true});
 await mkdir('dist');
 for(const name of assets) await copyFile(name,'dist/'+name);
@@ -15,7 +15,7 @@ await copyFile('access.html','dist/acesso/index.html');
 for(const name of ['access.css','access.js','access-bridge.js']) await copyFile(name,'dist/'+name);
 
 // Product application PWA: app-only scope and no authenticated data cache.
-for (const f of ['app-v2.js','app-v2.css','app-model.mjs']) await copyFile(f,'dist/'+f);
+for (const f of ['app-v2.js','app-v2.css','app-model.mjs','signal-orb.js']) await copyFile(f,'dist/'+f);
 await mkdir('dist/app',{recursive:true});
 await copyFile('app.html','dist/app/index.html');
 for(const f of ['manifest.webmanifest','sw.js','offline.html']) await copyFile(f,'dist/app/'+f);

@@ -1,0 +1,9 @@
+# AC-CREATIVE-002: canonical shared modules are pinned by apps/web/shared/manifest.json v1.1.0
+# with SHA-256 over CRLF bytes. Repositories store LF; this attribute restores the
+# canonical CRLF bytes on checkout so the anti-drift check verifies against the manifest.
+apps/web/shared/app-shell.mjs text eol=crlf
+apps/web/shared/bff-guard.mjs text eol=crlf
+apps/web/shared/headless-controllers.mjs text eol=crlf
+apps/web/shared/sdk.mjs text eol=crlf
+apps/web/shared/tokens.mjs text eol=crlf
+apps/web/shared/visual-adapters.mjs text eol=crlf
