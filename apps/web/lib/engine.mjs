@@ -605,10 +605,29 @@ async function readJsonBody(req, maxBytes = 16384) {
   return parsed;
 }
 
+function parseTenantReadTokens(raw) {
+  const map = new Map();
+  if (typeof raw !== 'string' || !raw.trim()) return map;
+  try {
+    const parsed = JSON.parse(raw);
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return map;
+    for (const [tenantId, token] of Object.entries(parsed)) {
+      if (ORG_ID_RE.test(tenantId) && typeof token === 'string' && /^(?:at|atro)_[a-f0-9]{64}$/.test(token.trim())) {
+        map.set(tenantId.trim(), token.trim());
+      }
+    }
+  } catch {
+    // Fail closed on malformed JSON
+  }
+  return map;
+}
+
 export function createEngineHandler({ product, env = process.env, fetchImpl = fetch }) {
   if (!Object.hasOwn(PRODUCTS, product)) throw new Error('invalid_product');
   const engineUrl = parseEngineUrl(env.ATLASCORE_ENGINE_URL);
   const engineToken = typeof env.ATLASCORE_ENGINE_TOKEN === 'string' && env.ATLASCORE_ENGINE_TOKEN.length >= 16 ? env.ATLASCORE_ENGINE_TOKEN : null;
+  const tenantReadTokens = parseTenantReadTokens(env.ATLASCORE_ENGINE_READ_TOKENS);
+  const resolveReadToken = tenantId => tenantReadTokens.get(tenantId) ?? engineToken;
   const signingSecret = typeof env.ATLASCORE_CONTEXT_SIGNING_SECRET === 'string' && env.ATLASCORE_CONTEXT_SIGNING_SECRET.length >= 32
     ? env.ATLASCORE_CONTEXT_SIGNING_SECRET
     : null;
@@ -621,6 +640,7 @@ export function createEngineHandler({ product, env = process.env, fetchImpl = fe
     wallets: apiVersion === 'v1' ? '/v1/wallets' : '/api/wallets',
   });
   const financialEnabled = env.ATLASCORE_FINANCIAL_ENABLED === 'true' && Boolean(engineUrl && engineToken && signingSecret);
+  const readConnectivityConfigured = Boolean(engineUrl && signingSecret && (tenantReadTokens.size > 0 || engineToken));
 
   return async req => {
     try {
@@ -637,6 +657,7 @@ export function createEngineHandler({ product, env = process.env, fetchImpl = fe
           engineApiVersion: apiVersion,
           contextSigningConfigured: Boolean(signingSecret),
           contextSignatureSpec: 'v1-request-bound',
+          readConnectivityConfigured,
           financialEnabled: Boolean(financialEnabled),
           authzRequired: true,
           capabilities: PRODUCT_CAPABILITIES[product],
@@ -773,12 +794,13 @@ export function createEngineHandler({ product, env = process.env, fetchImpl = fe
         });
         if (!authz.ok) return json({ error: authz.error }, authz.status);
         if (!signingSecret) return json({ error: 'context_signing_unconfigured', items: [] }, 503);
-        if (!engineUrl || !engineToken) return json({ error: 'engine_unavailable', items: [] }, 503);
+        const readToken = resolveReadToken(authz.tenantId);
+        if (!engineUrl || !readToken) return json({ error: 'engine_unavailable', items: [] }, 503);
         const upstreamRes = await fetchImpl(`${engineUrl}${routes.activity}`, {
           method: 'GET',
           headers: {
             Accept: 'application/json',
-            Authorization: `Bearer ${engineToken}`,
+            Authorization: `Bearer ${readToken}`,
             ...buildEngineContextHeaders(authz, {
               method: 'GET',
               path: routes.activity,
@@ -822,7 +844,8 @@ export function createEngineHandler({ product, env = process.env, fetchImpl = fe
         if (req.method === 'POST' && (!financialEnabled || !engineUrl || !engineToken)) {
           return json({ error: 'financial_operations_disabled', financialEnabled: false }, 503);
         }
-        if (!engineUrl || !engineToken) return json({ error: 'engine_unavailable', items: [] }, 503);
+        const effectiveToken = req.method === 'GET' ? resolveReadToken(authz.tenantId) : engineToken;
+        if (!engineUrl || !effectiveToken) return json({ error: 'engine_unavailable', items: [] }, 503);
 
         const upstreamPayload = req.method === 'POST'
           ? {
@@ -845,7 +868,7 @@ export function createEngineHandler({ product, env = process.env, fetchImpl = fe
           headers: {
             Accept: 'application/json',
             ...(req.method === 'POST' ? { 'Content-Type': 'application/json' } : {}),
-            Authorization: `Bearer ${engineToken}`,
+            Authorization: `Bearer ${effectiveToken}`,
             ...buildEngineContextHeaders(authz, {
               method: req.method,
               path: routes.links,
@@ -891,7 +914,8 @@ export function createEngineHandler({ product, env = process.env, fetchImpl = fe
         });
         if (!authz.ok) return json({ error: authz.error }, authz.status);
         if (!signingSecret) return json({ error: 'context_signing_unconfigured', items: [] }, 503);
-        if (!engineUrl || !engineToken) return json({ error: 'engine_unavailable', items: [] }, 503);
+        const walletToken = req.method === 'GET' ? resolveReadToken(authz.tenantId) : engineToken;
+        if (!engineUrl || !walletToken) return json({ error: 'engine_unavailable', items: [] }, 503);
 
         let upstreamPayload;
         if (req.method === 'POST') {
@@ -906,7 +930,7 @@ export function createEngineHandler({ product, env = process.env, fetchImpl = fe
           headers: {
             Accept: 'application/json',
             ...(req.method === 'POST' ? { 'Content-Type': 'application/json' } : {}),
-            Authorization: `Bearer ${engineToken}`,
+            Authorization: `Bearer ${walletToken}`,
             ...buildEngineContextHeaders(authz, {
               method: req.method,
               path: routes.wallets,
