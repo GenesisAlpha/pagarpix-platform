@@ -17,6 +17,7 @@
     <div class="workspace">Portal de API · Merchant</div>
     <nav class="navlist" aria-label="Navegação do portal">
       <a class="navlink" href="#visao-geral"><span class="symbol">⌂</span><span>Visão geral</span></a>
+      <a class="navlink" href="#developer-center"><span class="symbol">◈</span><span>Developer Center (Login)</span></a>
       <a class="navlink" href="#autenticacao"><span class="symbol">✦</span><span>Autenticação &amp; contexto</span></a>
       <a class="navlink" href="#cobrancas"><span class="symbol">＋</span><span>Cobranças Pix</span></a>
       <a class="navlink" href="#checkout"><span class="symbol">↗</span><span>Checkout multi-brand</span></a>
@@ -50,23 +51,100 @@
       <p>O Portal de Desenvolvedores PagarPiX documenta a API <strong>/v1</strong> do AtlasCore Engine para cobranças Pix, checkout multi-brand neutro, links de pagamento fixos/temporários e webhooks merchant assinados com HMAC-SHA256.</p>
       <div class="notice sectiongap"><strong>Ambiente demonstrativo:</strong> operações financeiras reais estão desligadas (<code>financialEnabled: false</code>). Nenhuma cobrança real é gerada. Use este portal para integração e homologação.</div>
       <div class="inline sectiongap">
-        <a class="btn secondary" href="#autenticacao">Começar pela autenticação</a>
-        <a class="btn primary" href="#cobrancas">Criar primeira cobrança</a>
+        <a class="btn primary specular-btn" href="#developer-center">Abrir Developer Center</a>
+        <a class="btn secondary" href="#autenticacao">Autenticação Merchant API</a>
+        <a class="btn secondary" href="#cobrancas">Criar primeira cobrança</a>
+      </div>
+    </section>
+
+    <section id="developer-center" class="card sectiongap">
+      <div class="cardhead"><h2>Área Autenticada · Merchant Developer Center</h2></div>
+      <p>Gerencie credenciais <code>atm_test_</code> / <code>atm_live_</code>, webhooks HTTPS assinados, entregas, links de pagamento (<code>fixed</code>/<code>temporary</code>/<code>permanent</code>), carteiras Liquid <em>watch-only</em>, cotação tarifária (<code>6,9%</code>) e pedidos de levantamento diretamente com a sua sessão Atlas ID.</p>
+      <div id="dev-auth-banner" class="notice sectiongap">A verificar sessão Atlas ID…</div>
+      <div id="dev-workspace" class="dev-workspace hidden">
+        <div class="dev-grid sectiongap">
+          <article class="dev-stat"><h3>Política Comercial V1</h3><p id="dev-policy-val">—</p><span id="dev-policy-sub" class="sub"></span></article>
+          <article class="dev-stat"><h3>Tarifa Vigente</h3><p id="dev-pricing-val">—</p><span id="dev-pricing-sub" class="sub"></span></article>
+          <article class="dev-stat"><h3>Saldo Contabilístico D+1</h3><p id="dev-bal-val">—</p><span id="dev-bal-sub" class="sub">Separado de saldo on-chain</span></article>
+        </div>
+
+        <div class="dev-block sectiongap">
+          <h3>Simulador Tarifário (Pricing Engine)</h3>
+          <div class="dev-row">
+            <input id="dev-quote-amount" class="dev-input" type="number" min="1000" step="100" value="10000" aria-label="Valor em centavos">
+            <button id="dev-quote-btn" type="button" class="btn secondary">Simular 6,9%</button>
+            <span id="dev-quote-out" class="dev-msg"></span>
+          </div>
+        </div>
+
+        <div class="dev-block sectiongap">
+          <h3>API Keys Diretas Merchant (<code>atm_test_</code> / <code>atm_live_</code>)</h3>
+          <div class="dev-row">
+            <input id="dev-key-label" class="dev-input" type="text" placeholder="Ex.: XPLAY Backend Integrator" maxlength="80">
+            <select id="dev-key-env" class="dev-input"><option value="sandbox">sandbox (atm_test_)</option><option value="production">production (atm_live_)</option></select>
+            <button id="dev-key-create" type="button" class="btn primary specular-btn">Emitir API Key</button>
+          </div>
+          <div id="dev-key-secret" class="notice warn hidden sectiongap"></div>
+          <div id="dev-keys-list" class="table-wrap sectiongap"></div>
+        </div>
+
+        <div class="dev-block sectiongap">
+          <h3>Webhooks HTTPS Assinados (HMAC-SHA256) &amp; Entregas</h3>
+          <div class="dev-row">
+            <input id="dev-wh-url" class="dev-input" type="url" placeholder="https://sua-loja.com/webhooks/atlas">
+            <button id="dev-wh-create" type="button" class="btn primary">Registar Endpoint</button>
+          </div>
+          <div id="dev-wh-secret" class="notice warn hidden sectiongap"></div>
+          <div id="dev-wh-list" class="table-wrap sectiongap"></div>
+          <div id="dev-wh-deliveries" class="table-wrap sectiongap"></div>
+        </div>
+
+        <div class="dev-block sectiongap">
+          <h3>Links de Pagamento &amp; Cobrança de Homologação (Checkout)</h3>
+          <div class="dev-row">
+            <input id="dev-link-title" class="dev-input" type="text" placeholder="Ex.: Assinatura AtlasClub Mensal" maxlength="120">
+            <input id="dev-link-amount" class="dev-input" type="number" min="1000" step="100" value="2500">
+            <select id="dev-link-mode" class="dev-input"><option value="fixed">fixed</option><option value="temporary">temporary</option><option value="permanent">permanent</option></select>
+            <button id="dev-link-create" type="button" class="btn primary">Criar Link</button>
+            <button id="dev-homolog-charge" type="button" class="btn secondary">Gerar Checkout Homologação</button>
+          </div>
+          <div id="dev-checkout-out" class="notice hidden sectiongap"></div>
+          <div id="dev-links-list" class="table-wrap sectiongap"></div>
+        </div>
+
+        <div class="dev-block sectiongap">
+          <h3>Carteira Liquid Watch-Only &amp; Levantamentos (Automático / Manual)</h3>
+          <div class="dev-row">
+            <input id="dev-wallet-label" class="dev-input" type="text" placeholder="Carteira Liquid Watch-Only Merchant" maxlength="80">
+            <button id="dev-wallet-provision" type="button" class="btn secondary">Provisionar Watch-Only (zero chaves privadas)</button>
+          </div>
+          <div id="dev-wallets-list" class="table-wrap sectiongap"></div>
+          <div class="dev-row sectiongap">
+            <select id="dev-wd-mode" class="dev-input"><option value="manual">manual (ticket operacional)</option><option value="automatic">automatic (homologação gated)</option></select>
+            <select id="dev-wd-type" class="dev-input"><option value="pix">PIX</option><option value="liquid">Liquid</option></select>
+            <input id="dev-wd-dest" class="dev-input" type="text" placeholder="Chave PIX ou endereço Liquid">
+            <input id="dev-wd-amount" class="dev-input" type="number" min="1000" step="100" value="1000">
+            <button id="dev-wd-submit" type="button" class="btn secondary">Solicitar Levantamento</button>
+          </div>
+          <div id="dev-wd-out" class="dev-msg sectiongap"></div>
+          <div id="dev-wd-list" class="table-wrap sectiongap"></div>
+        </div>
       </div>
     </section>
 
     <section id="autenticacao" class="card sectiongap">
-      <div class="cardhead"><h2>1. Autenticação &amp; Assinatura de Contexto (<code>v1-request-bound</code>)</h2></div>
-      <p>Todas as operações protegidas exigem:</p>
+      <div class="cardhead"><h2>1. Autenticação Merchant API (Direta <code>atm_</code> vs BFF Interno)</h2></div>
+      <p>O AtlasCore Engine distingue rigorosamente dois contratos de autenticação:</p>
       <ul>
-        <li><code>Authorization: Bearer at_&lt;64_hex&gt;</code> — chave da organização/tenant provisionada no Engine.</li>
-        <li><code>Idempotency-Key</code> / <code>externalId</code> estável entre retries em operações de escrita.</li>
-        <li>Os 9 headers assinados <code>X-Atlas-*</code> (<code>X-Atlas-Context-Signature: v1=&lt;hmac_sha256_hex&gt;</code>) vinculados a método, rota, query canônica, <code>sha256(rawBody)</code>, produto, utilizador, tenant, organização, papel, timestamp (±60s) e nonce único (anti-replay 180s).</li>
+        <li><strong>Clientes Externos / Merchants (Recomendado):</strong> <code>Authorization: Bearer atm_test_&lt;56_hex&gt;</code> (homologação) ou <code>atm_live_&lt;56_hex&gt;</code> (produção). Emitida diretamente no Developer Center acima com scopes explícitos e isolamento <code>FORCE RLS</code> — <strong>não requer nem deve receber segredos internos de BFF</strong>.</li>
+        <li><strong>BFFs Institucionais Internos:</strong> <code>Authorization: Bearer at_&lt;64_hex&gt;</code> + os 9 headers assinados <code>X-Atlas-*</code> (<code>v1-request-bound</code>, janela ±60s, anti-replay 180s).</li>
+        <li><strong>Idempotência:</strong> envie sempre <code>Idempotency-Key</code> / <code>externalId</code> estável entre retries em operações de escrita.</li>
+        <li><strong>Política Comercial V1:</strong> mínimo <strong>R$ 10,00</strong> (FlipDePiX e PixGo), teto <strong>R$ 200,00</strong> por transação para novos utilizadores, teto diário atómico <strong>R$ 6.000,00/dia</strong> por CPF/CNPJ validado, tarifa base <strong>6,9%</strong> e libertação <strong>D+1 calendário</strong> (<code>America/Sao_Paulo</code>).</li>
       </ul>
-      <div class="code sectiongap"><pre>POST /v1/charges
-Authorization: Bearer at_...
-X-Atlas-Context-Signature: v1=...
-Idempotency-Key: order-2027-0001</pre></div>
+      <div class="code sectiongap"><pre>POST https://api.atlascore.lat/v1/charges
+Authorization: Bearer atm_test_...
+Idempotency-Key: order-2027-0001
+Content-Type: application/json</pre></div>
     </section>
 
     <section id="cobrancas" class="card sectiongap">
