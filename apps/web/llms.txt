@@ -4,7 +4,8 @@ Portal de desenvolvedores para integração com a API /v1 do AtlasCore Engine.
 
 Ambiente: demonstrativo (financialEnabled: false)
 Base URL: https://api.atlascore.lat
-schemaVersion: "015"
+schemaVersion: "016"
+Webhook Standard: AtlasCore Webhook Standard V1
 
 ## Seções
 - /developers/ — Portal completo (HTML)
@@ -16,15 +17,22 @@ POST /v1/charges — Criar cobrança Pix
 GET /v1/checkout-sessions/:token — Checkout público neutro
 POST /v1/payment-links — Criar link de pagamento
 GET /v1/payment-links — Listar links (RLS por tenant)
-POST /v1/webhooks/endpoints — Registrar webhook merchant
+POST /v1/webhooks/endpoints — Registrar webhook merchant (HTTPS, anti-SSRF)
+GET /v1/webhooks/endpoints — Listar endpoints do tenant (segredo mascarado)
+POST /v1/webhooks/incoming/{provider} — Entrada canónica de providers (flipdepix, pixgo, sandbox; HMAC-SHA256)
 GET /v1/ledger/statements — Extrato imutável
 GET /v1/settlements/reconciliations — Reconciliação de liquidação
-GET /v1/wallets — Carteira Liquid watch-only
+GET /v1/wallets?observe=true — Carteira Liquid watch-only + observação Esplora Mainnet
 
 ## Autenticação
-Authorization: Bearer at_<64_hex>
-Idempotency-Key / externalId estável
-Headers X-Atlas-* assinados (HMAC-SHA256)
+Authorization: Bearer at_<64_hex> (ou atro_<64_hex> somente-leitura)
+Idempotency-Key === externalId (estritamente idênticos entre retries)
+Headers X-Atlas-* assinados (HMAC-SHA256, BffEngineContextContract v1.2)
+
+## Webhooks Merchant (Webhook Standard V1)
+Eventos: charge.created, charge.paid, charge.expired, charge.cancelled, charge.failed, charge.refunded, payment_link.created, settlement.updated
+Headers: X-Atlas-Webhook-Id, X-Atlas-Webhook-Event, X-Atlas-Webhook-Timestamp, X-Atlas-Webhook-Signature (v1=<hmac_sha256_hex>)
+Nota: Webhooks Resend/comunicações são separados do Engine financeiro.
 
 ## Prompts para Agente de IA
 1. Cobrança Pix + Checkout + Idempotência

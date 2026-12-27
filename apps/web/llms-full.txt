@@ -5,14 +5,14 @@ Documentação completa para agentes de IA integrados com a API /v1 do AtlasCore
 ## Identidade
 Produto: PagarPiX (pagarpix.org)
 Ecossistema: AtlasCore (atlascore.digital)
-Engine: https://api.atlascore.lat (schemaVersion: "015", BffEngineContextContract v1.2)
+Engine: https://api.atlascore.lat (schemaVersion: "016", BffEngineContextContract v1.2, Webhook Standard V1)
 Ambiente: demonstrativo (financialEnabled: false, REAL_OPS_ENABLED=false)
 
 ## Autenticação & Assinatura de Contexto (v1-request-bound)
 
 Todas as operações protegidas exigem:
-1. `Authorization: Bearer at_<64_hex>` — chave da organização/tenant provisionada no Engine.
-2. `Idempotency-Key` / `externalId` estável entre retries em operações de escrita.
+1. `Authorization: Bearer at_<64_hex>` — chave da organização/tenant provisionada no Engine (ou `atro_<64_hex>` somente leitura).
+2. `Idempotency-Key` **estritamente igual** ao campo `externalId` do body em operações de escrita (valores divergentes retornam `409 idempotency_key_mismatch`).
 3. Os 9 headers assinados `X-Atlas-*` (`X-Atlas-Context-Signature: v1=<hmac_sha256_hex>`) vinculados a método, rota, query canônica, `sha256(rawBody)`, produto, utilizador, tenant, organização, papel, timestamp (±60s) e nonce único (anti-replay 180s).
 
 ## Cobranças Pix — POST /v1/charges
@@ -61,12 +61,14 @@ Refresh devolve exatamente o mesmo QR Code, copia-e-cola e validade persistidos.
 POST /v1/payment-links: cria link fixed ou temporary (title, amountMinor, currency: "BRL", mode, brandSlug).
 GET /v1/payment-links: lista links isolados por tenant_id (FORCE ROW LEVEL SECURITY).
 
-## Webhooks Merchant Assinados — /v1/webhooks/endpoints
+## Webhooks Merchant Assinados — AtlasCore Webhook Standard V1
 
-1. Registe endpoint HTTPS público (porta 443, validado contra SSRF) via POST /v1/webhooks/endpoints. Segredo devolvido apenas na criação.
-2. Eventos: charge.created, charge.paid, charge.expired, charge.refunded. Entregue pelo outbox worker com retry exponencial.
-3. Headers: X-Atlas-Webhook-Id, X-Atlas-Webhook-Event, X-Atlas-Webhook-Timestamp, X-Atlas-Webhook-Signature: v1=<hex>.
-4. Verificação merchant:
+1. Registe endpoint HTTPS público (porta 443, validado contra SSRF) via `POST /v1/webhooks/endpoints`. O segredo `whsec_...` é devolvido apenas na criação e armazenado encriptado (AES-256-GCM).
+2. Catálogo canónico de eventos financeiros: `charge.created`, `charge.paid`, `charge.expired`, `charge.cancelled`, `charge.failed`, `charge.refunded`, `payment_link.created`, `settlement.updated`. Entregue atomicamente pelo `outboxWorker` (poll 15s, backoff exponencial `min(3600, 2^attempt * 5)`s, até 5 tentativas, `dead_letter` com reenvio auditado no Command Center `console.atlascore.lat`).
+3. Headers oficiais: `X-Atlas-Webhook-Id`, `X-Atlas-Webhook-Event`, `X-Atlas-Webhook-Timestamp`, `X-Atlas-Webhook-Signature: v1=<hex>`.
+4. Rotas de entrada de providers (Engine): `POST /v1/webhooks/incoming/{provider}` (`flipdepix`, `pixgo`, `sandbox`), preservando compatibilidade com `/webhooks/{provider}` e `/api/webhooks/{accountId}`.
+5. Separação de domínios: webhooks de comunicações (**Resend**, WhatsApp, CRM) são operados fora do Engine financeiro.
+6. Verificação merchant:
 ```js
 const expected = 'v1=' + crypto.createHmac('sha256', WEBHOOK_SECRET)
   .update(`${headers['x-atlas-webhook-timestamp']}.${rawBody}`)

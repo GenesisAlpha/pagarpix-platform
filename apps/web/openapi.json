@@ -160,27 +160,54 @@
     },
     "/v1/webhooks/endpoints": {
       "post": {
-        "summary": "Registrar endpoint de webhook merchant",
+        "summary": "Registrar endpoint de webhook merchant (Webhook Standard V1)",
         "operationId": "registerWebhook",
         "tags": ["webhooks"],
         "security": [{"bearerAuth": []}],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["url"],
+                "properties": {
+                  "url": {"type": "string", "format": "uri", "description": "Endpoint HTTPS público porta 443 (validado contra SSRF)"},
+                  "description": {"type": "string", "maxLength": 200},
+                  "events": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": ["charge.created", "charge.paid", "charge.expired", "charge.cancelled", "charge.failed", "charge.refunded", "payment_link.created", "settlement.updated"]
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
         "responses": {
           "201": {
-            "description": "Webhook registrado (segredo devolvido apenas na criação)",
+            "description": "Webhook registrado (signingSecret devolvido apenas na criação)",
             "content": {
               "application/json": {
                 "schema": {
                   "type": "object",
                   "properties": {
-                    "webhookSecret": {"type": "string", "description": "Segredo de assinatura HMAC-SHA256 (apenas na criação)"},
-                    "endpointId": {"type": "string"}
+                    "referenceId": {"type": "string"},
+                    "url": {"type": "string", "format": "uri"},
+                    "secretHint": {"type": "string"},
+                    "signingSecret": {"type": "string", "description": "Segredo whsec_... HMAC-SHA256 (apenas na criação)"},
+                    "events": {"type": "array", "items": {"type": "string"}},
+                    "active": {"type": "boolean"}
                   }
                 }
               }
             }
           },
           "401": {"description": "Não autenticado"},
-          "403": {"description": "Acesso negado"}
+          "403": {"description": "Acesso negado"},
+          "409": {"description": "Endpoint já registrado para este tenant"}
         }
       },
       "get": {
@@ -192,6 +219,28 @@
           "200": {"description": "Lista de endpoints"},
           "401": {"description": "Não autenticado"},
           "403": {"description": "Acesso negado"}
+        }
+      }
+    },
+    "/v1/webhooks/incoming/{provider}": {
+      "post": {
+        "summary": "Receber webhook assinado de provider PSP (Webhook Standard V1)",
+        "operationId": "receiveProviderWebhook",
+        "tags": ["webhooks"],
+        "parameters": [
+          {
+            "name": "provider",
+            "in": "path",
+            "required": true,
+            "schema": {"type": "string", "enum": ["flipdepix", "pixgo", "sandbox"]}
+          }
+        ],
+        "responses": {
+          "200": {"description": "Webhook autenticado e processado idempotentemente"},
+          "401": {"description": "Assinatura HMAC-SHA256 inválida"},
+          "404": {"description": "Provider não suportado"},
+          "409": {"description": "Conflito de payload para o mesmo event_key"},
+          "503": {"description": "Cobrança ainda não persistida (retryable pelo PSP)"}
         }
       }
     },
