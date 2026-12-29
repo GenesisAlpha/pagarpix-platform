@@ -39,6 +39,7 @@ const action=(p,s,title,desc)=>'<a class="action" href="'+path(p)+'">'+sym(s)+'<
 
 let records=[],chat=[],identity='checking',installPrompt=null,hiddenBalance=false,orbInstance=null,orbState='idle',orbTimer=0;
 let orgSegment='PARTICULAR',orgRole='owner',darkTheme=false,checkoutBrand='pagarpix',selectedNetwork='liquid',addrCheckMsg='',psetStatusMsg='',liveActivityMsg='',liveLinksMsg='',liveCheckoutMsg='',liveWalletMsg='';
+let liveActivityItems=[],liveLinksItems=[],liveWalletItems=[];
 const labels={draft:'Rascunho',cancelled:'Cancelado',expired:'Expirado',simulated_paid:'Pago simulado'};
 const names={collection:'Cobrança',link:'Link',transfer:'Transferência',conversion:'Conversão'};
 
@@ -104,8 +105,11 @@ function form(kind,receive=false,headingOverride=''){
 function activity(kind){
   const choices=brand!=='wallet'?'<div class="inline"><label for="filter">Filtrar por</label><select id="filter" class="chatinput"><option value="">Todos</option><option value="collection">Cobranças</option><option value="link">Links</option><option value="transfer">Transferências</option><option value="conversion">Conversões</option></select></div>':'';
   const rs=records.filter(r=>!kind||r.kind===kind);
-  const liveSync='<div class="inline sectiongap">'+button('Atualizar atividade','sync-activity','btn small secondary')+(brand!=='wallet'?button('Atualizar links','sync-links','btn small secondary'):'')+(brand!=='pagar'?button('Atualizar carteiras','sync-wallets','btn small secondary'):'')+'</div>'+(liveActivityMsg?'<p class="message sectiongap" role="status">'+esc(liveActivityMsg)+'</p>':'')+(liveLinksMsg?'<p class="message sectiongap" role="status">'+esc(liveLinksMsg)+'</p>':'')+(liveWalletMsg?'<p class="message sectiongap" role="status">'+esc(liveWalletMsg)+'</p>':'');
-  return card('Atividade da sessão',choices+liveSync+'<div class="rowlist" id="activity-list">'+(rs.length?rs.map(row).join(''):empty('≋','Nenhuma atividade','Nenhum registro real é consultado.'))+'</div>'+(records.length?button('Limpar simulações','clear','btn small ghost'):''));
+  const liveRowsHtml=liveActivityItems.map(it=>'<div class="row">'+sym('≋')+'<div class="details"><strong>'+esc(it.externalId||it.title||'Registro')+'</strong><small>'+esc(it.type||'charge')+' · '+esc(it.mode||'sandbox')+'</small></div><div class="value"><strong>'+(Number.isSafeInteger(it.amountMinor)?money(it.amountMinor):'—')+'</strong><span class="state ok">'+esc(it.status||'ok')+'</span></div></div>').join('');
+  const liveWalletsHtml=liveWalletItems.length?'<div class="rowlist sectiongap">'+liveWalletItems.map(w=>'<div class="row">'+sym('▤')+'<div class="details"><strong>'+esc(w.label||'Carteira Liquid')+'</strong><small>'+esc(w.addressMasked||'—')+' · '+esc(w.custodyModel||w.mode||'watch_only')+'</small></div><div class="value"><span class="state ok">'+esc(w.confidentialBalanceStatus==='unblinding_required'?'Confidencial (—)':'Watch-Only')+'</span></div></div>').join('')+'</div>':'';
+  const liveSync='<div class="inline sectiongap">'+button('Atualizar atividade','sync-activity','btn small secondary')+(brand!=='wallet'?button('Atualizar links','sync-links','btn small secondary'):'')+(brand!=='pagar'?button('Atualizar carteiras','sync-wallets','btn small secondary'):'')+'</div>'+(liveActivityMsg?'<p class="message sectiongap" role="status">'+esc(liveActivityMsg)+'</p>':'')+(liveLinksMsg?'<p class="message sectiongap" role="status">'+esc(liveLinksMsg)+'</p>':'')+(liveWalletMsg?'<p class="message sectiongap" role="status">'+esc(liveWalletMsg)+'</p>':'')+liveWalletsHtml;
+  const listContent=liveRowsHtml||(rs.length?rs.map(row).join(''):empty('≋','Nenhuma atividade',identity==='approved'?'Nenhum movimento registado ainda para esta conta.':'Inicie sessão com Atlas ID para consultar registos reais da conta.'));
+  return card(identity==='approved'?'Atividade da conta':'Atividade da sessão',choices+liveSync+'<div class="rowlist" id="activity-list">'+listContent+'</div>'+(records.length?button('Limpar simulações','clear','btn small ghost'):''));
 }
 function ecosystemLinks(){
   return '<div class="pathlinks productlinks">'+productLinks().map(item=>'<a href="'+esc(item.url)+'"'+(item.key===brand?' aria-current="page"':'')+'><span>'+sym('⌘')+'</span><span><strong>'+esc(item.name)+'</strong><small>'+esc(item.description)+'</small></span><span class="productarrow">'+(item.key===brand?'Atual':'↗')+'</span></a>').join('')+'</div>';
@@ -209,7 +213,12 @@ function render({keepFocus=false}={}){
 async function checkSession(){
   try{const r=await fetch('/api/identity?action=me',{cache:'no-store',credentials:'same-origin'});if(!r.ok){identity='none';}else{const data=await r.json();identity=data?.user?.id?(data.accessGranted===true?'approved':'authenticated'):'none'}}catch{identity='none'}
   const el=document.getElementById('session-label');if(el)el.textContent=formatIdentityBadge(identity,false);
-  const detail=document.getElementById('identity-detail');if(detail)detail.textContent=identity==='approved'?'Acesso ao produto autorizado. As operações financeiras permanecem desligadas.':identity==='authenticated'?'Identidade autenticada. Autorização ao produto não confirmada.':'Sem sessão confirmada. Acesse pelo canal oficial.';
+  const detail=document.getElementById('identity-detail');if(detail)detail.textContent=identity==='approved'?'Acesso ao produto autorizado. Dados não monetários sincronizados com a API AtlasCore.':identity==='authenticated'?'Identidade autenticada. Autorização ao produto não confirmada.':'Sem sessão confirmada. Acesse pelo canal oficial.';
+  if(identity==='approved'){
+    void syncBffList('activity');
+    if(brand!=='wallet')void syncBffList('links');
+    if(brand!=='pagar')void syncBffList('wallets');
+  }
 }
 function showModal(modalTitle,html){
   const d=document.createElement('dialog');d.className='dialog';d.innerHTML='<h2>'+modalTitle+'</h2>'+html+'<button class="btn secondary" type="button" data-close>Fechar</button>';document.body.append(d);d.querySelector('[data-close]').addEventListener('click',()=>d.close());d.addEventListener('close',()=>d.remove(),{once:true});d.showModal();return d;
@@ -323,7 +332,14 @@ async function syncBffList(kind){
   try{
     const r=await fetch('/api/engine?action='+kind,{cache:'no-store',credentials:'same-origin'});
     if(!r.ok){setMsg(await describeBffError(r));}
-    else{const d=await r.json().catch(()=>({}));const n=Array.isArray(d?.items)?d.items.length:0;setMsg(n+' registro(s) recebido(s).');}
+    else{
+      const d=await r.json().catch(()=>({}));
+      const items=Array.isArray(d?.items)?d.items:[];
+      if(kind==='activity')liveActivityItems=items;
+      else if(kind==='links')liveLinksItems=items;
+      else liveWalletItems=items;
+      setMsg(items.length+' registro(s) sincronizado(s) da conta.');
+    }
   }catch{setMsg('Falha de rede ao atualizar.');}
   render();
 }
