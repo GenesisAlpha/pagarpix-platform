@@ -31,7 +31,7 @@
     <div class="sidebottom">
       <a href="https://pagarpix.org/">Site institucional ↗</a>
       <a href="https://atlascore.digital/">AtlasCore ↗</a>
-      <a href="/api/engine?action=health">Status do Engine ↗</a>
+      <a href="/api/engine?action=health">Status da API ↗</a>
     </div>
   </aside>
   <main class="main">
@@ -48,8 +48,8 @@
 
     <section id="visao-geral" class="card sectiongap">
       <div class="cardhead"><h1>Portal de Desenvolvedores · PagarPiX</h1></div>
-      <p>O Portal de Desenvolvedores PagarPiX documenta a API <strong>/v1</strong> do AtlasCore Engine para cobranças Pix, checkout multi-brand neutro, links de pagamento fixos/temporários e webhooks merchant assinados com HMAC-SHA256.</p>
-      <div class="notice sectiongap"><strong>Ambiente demonstrativo:</strong> operações financeiras reais estão desligadas (<code>financialEnabled: false</code>). Nenhuma cobrança real é gerada. Use este portal para integração e homologação.</div>
+      <p>O Portal de Desenvolvedores PagarPiX documenta a API <strong>/v1</strong> da AtlasCore para cobranças Pix, checkout multi-brand neutro, links de pagamento fixos/temporários/permanentes e webhooks assinados com HMAC-SHA256.</p>
+      <div class="notice sectiongap"><strong>Ambiente de homologação:</strong> operações financeiras reais permanecem sob aprovação comercial. Recursos não monetários (API keys, webhooks, links, simulador 6,9% e homologação) estão ativos.</div>
       <div class="inline sectiongap">
         <a class="btn primary specular-btn" href="#developer-center">Abrir Developer Center</a>
         <a class="btn secondary" href="#autenticacao">Autenticação Merchant API</a>
@@ -63,13 +63,13 @@
       <div id="dev-auth-banner" class="notice sectiongap">A verificar sessão Atlas ID…</div>
       <div id="dev-workspace" class="dev-workspace hidden">
         <div class="dev-grid sectiongap">
-          <article class="dev-stat"><h3>Política Comercial V1</h3><p id="dev-policy-val">—</p><span id="dev-policy-sub" class="sub"></span></article>
+          <article class="dev-stat"><h3>Política Comercial</h3><p id="dev-policy-val">—</p><span id="dev-policy-sub" class="sub"></span></article>
           <article class="dev-stat"><h3>Tarifa Vigente</h3><p id="dev-pricing-val">—</p><span id="dev-pricing-sub" class="sub"></span></article>
           <article class="dev-stat"><h3>Saldo Contabilístico D+1</h3><p id="dev-bal-val">—</p><span id="dev-bal-sub" class="sub">Separado de saldo on-chain</span></article>
         </div>
 
         <div class="dev-block sectiongap">
-          <h3>Simulador Tarifário (Pricing Engine)</h3>
+          <h3>Simulador Tarifário</h3>
           <div class="dev-row">
             <input id="dev-quote-amount" class="dev-input" type="number" min="1000" step="100" value="10000" aria-label="Valor em centavos">
             <button id="dev-quote-btn" type="button" class="btn secondary">Simular 6,9%</button>
@@ -113,14 +113,14 @@
         </div>
 
         <div class="dev-block sectiongap">
-          <h3>Carteira Liquid Watch-Only &amp; Levantamentos (Automático / Manual)</h3>
+          <h3>Carteira Liquid Watch-Only &amp; Levantamentos (Modo A Direto Assistido / Modo B Manual)</h3>
           <div class="dev-row">
-            <input id="dev-wallet-label" class="dev-input" type="text" placeholder="Carteira Liquid Watch-Only Merchant" maxlength="80">
-            <button id="dev-wallet-provision" type="button" class="btn secondary">Provisionar Watch-Only (zero chaves privadas)</button>
+            <input id="dev-wallet-label" class="dev-input" type="text" placeholder="Ex.: Carteira Liquid Externa (signer próprio)" maxlength="80">
+            <button id="dev-wallet-provision" type="button" class="btn secondary">Registar Endereço Liquid Externo (watch-only)</button>
           </div>
           <div id="dev-wallets-list" class="table-wrap sectiongap"></div>
           <div class="dev-row sectiongap">
-            <select id="dev-wd-mode" class="dev-input"><option value="manual">manual (ticket operacional)</option><option value="automatic">automatic (homologação gated)</option></select>
+            <select id="dev-wd-mode" class="dev-input"><option value="direct_assisted">Modo A · Direto Assistido (ticket + alerta ops)</option><option value="manual_review">Modo B · Análise Manual (aprovação operacional)</option></select>
             <select id="dev-wd-type" class="dev-input"><option value="pix">PIX</option><option value="liquid">Liquid</option></select>
             <input id="dev-wd-dest" class="dev-input" type="text" placeholder="Chave PIX ou endereço Liquid">
             <input id="dev-wd-amount" class="dev-input" type="number" min="1000" step="100" value="1000">
@@ -133,13 +133,12 @@
     </section>
 
     <section id="autenticacao" class="card sectiongap">
-      <div class="cardhead"><h2>1. Autenticação Merchant API (Direta <code>atm_</code> vs BFF Interno)</h2></div>
-      <p>O AtlasCore Engine distingue rigorosamente dois contratos de autenticação:</p>
+      <div class="cardhead"><h2>1. Autenticação da API Comercial (<code>atm_test_</code> / <code>atm_live_</code>)</h2></div>
+      <p>Integre diretamente com credenciais comerciais geridas no Developer Center:</p>
       <ul>
-        <li><strong>Clientes Externos / Merchants (Recomendado):</strong> <code>Authorization: Bearer atm_test_&lt;56_hex&gt;</code> (homologação) ou <code>atm_live_&lt;56_hex&gt;</code> (produção). Emitida diretamente no Developer Center acima com scopes explícitos e isolamento <code>FORCE RLS</code> — <strong>não requer nem deve receber segredos internos de BFF</strong>.</li>
-        <li><strong>BFFs Institucionais Internos:</strong> <code>Authorization: Bearer at_&lt;64_hex&gt;</code> + os 9 headers assinados <code>X-Atlas-*</code> (<code>v1-request-bound</code>, janela ±60s, anti-replay 180s).</li>
+        <li><strong>Credenciais Comerciais (Recomendado):</strong> <code>Authorization: Bearer atm_test_&lt;56_hex&gt;</code> (homologação) ou <code>atm_live_&lt;56_hex&gt;</code> (produção). Emitida diretamente no Developer Center acima com permissões explícitas e isolamento por organização — sem exposição de segredos internos.</li>
         <li><strong>Idempotência:</strong> envie sempre <code>Idempotency-Key</code> / <code>externalId</code> estável entre retries em operações de escrita.</li>
-        <li><strong>Política Comercial V1:</strong> mínimo <strong>R$ 10,00</strong> (FlipDePiX e PixGo), teto <strong>R$ 200,00</strong> por transação para novos utilizadores, teto diário atómico <strong>R$ 6.000,00/dia</strong> por CPF/CNPJ validado, tarifa base <strong>6,9%</strong> e libertação <strong>D+1 calendário</strong> (<code>America/Sao_Paulo</code>).</li>
+        <li><strong>Política Comercial:</strong> mínimo <strong>R$ 10,00</strong> (FlipDePiX e PixGo), teto <strong>R$ 200,00</strong> por transação para novos utilizadores, teto diário atómico <strong>R$ 6.000,00/dia</strong> por CPF/CNPJ validado, tarifa base <strong>6,9%</strong> e libertação <strong>D+1 calendário</strong> (<code>America/Sao_Paulo</code>).</li>
       </ul>
       <div class="code sectiongap"><pre>POST https://api.atlascore.lat/v1/charges
 Authorization: Bearer atm_test_...
@@ -162,7 +161,7 @@ Content-Type: application/json</pre></div>
       <ul>
         <li><strong>Idempotência:</strong> repetir o mesmo <code>externalId</code> com o mesmo payload devolve <code>200</code> com o mesmo <code>checkoutToken</code>, <code>paymentCode</code> (QR/copia-e-cola persistido) e <code>expiresAt</code>, sem gerar nova cobrança. Payload divergente devolve <code>409 idempotency_conflict</code>.</li>
         <li><strong>Resiliência (sem duplicação):</strong> em timeout ou resultado ambíguo do PSP, o Engine registra <code>status: "ambiguous"</code> (<code>202</code>) e <strong>nunca</strong> reencaminha automaticamente para outro PSP; reconcilie pela mesma chave de idempotência.</li>
-        <li><strong>Limites do Piloto:</strong> exige <code>REAL_OPS_ENABLED=true</code> + organização explicitamente na allowlist <code>REAL_OPS_TENANTS</code> + respeito aos tetos <code>PILOT_MAX_CHARGE_MINOR</code> (por operação) e <code>PILOT_DAILY_VOLUME_MINOR</code> (24h por tenant).</li>
+        <li><strong>Operação Real Controlada:</strong> a ativação de cobranças financeiras reais exige aprovação comercial explícita da organização e respeito aos limites operacionais ativos.</li>
       </ul>
     </section>
 
@@ -237,8 +236,8 @@ Content-Type: application/json</pre></div>
           <tr><td><code>401</code></td><td>Sessão Atlas ID necessária</td><td>Autenticar via /acesso/</td></tr>
           <tr><td><code>403</code></td><td>Acesso negado pela política de organização/papel</td><td>Verificar RBAC e allowlist</td></tr>
           <tr><td><code>409</code></td><td>Conflito de idempotência</td><td>Usar o mesmo externalId e payload</td></tr>
-          <tr><td><code>501</code></td><td>Endpoint não publicado no Engine</td><td>Verificar schemaVersion e contrato</td></tr>
-          <tr><td><code>503</code></td><td>Operações desativadas ou Engine indisponível</td><td>Tentar novamente mais tarde</td></tr>
+          <tr><td><code>501</code></td><td>Funcionalidade indisponível nesta rota</td><td>Consultar documentação da API ativa</td></tr>
+          <tr><td><code>503</code></td><td>Operação temporariamente indisponível</td><td>Tentar novamente mais tarde</td></tr>
         </tbody>
       </table></div>
     </section>
