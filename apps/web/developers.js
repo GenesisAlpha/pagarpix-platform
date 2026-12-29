@@ -189,13 +189,19 @@ async function loadDeveloperCenter() {
       return [k.label || '—', k.keyType, k.keyPrefix, k.environment, k.active ? 'ativa' : 'revogada', k.lastUsedAt || 'nunca', wrap];
     }), 'Nenhuma API key emitida.');
 
-    renderDevTable('dev-wh-list', ['URL HTTPS', 'Eventos', 'Secret Hint', 'Ativo', 'Ação'], (d.webhooks || []).map((w) => [
-      w.url, (w.events || []).join(', '), w.signingSecretHint || w.signing_secret_hint || '—', String(w.active),
-      makeNode('button', { type: 'button', className: 'btn secondary', text: 'Testar evento', onClick: async () => {
-        await devPost('webhook_test', { endpointId: w.id, eventType: 'webhook.test' });
-        await loadDeveloperCenter();
-      } }),
-    ]), 'Nenhum endpoint webhook registado.');
+    renderDevTable('dev-wh-list', ['URL HTTPS', 'Eventos', 'Secret Hint', 'Ativo', 'Ação'], (d.webhooks || []).map((w) => {
+      const endpointId = w.referenceId || w.id || '';
+      const hint = w.secretHint || w.signingSecretHint || w.signing_secret_hint || '—';
+      return [
+        w.url, (w.events || []).join(', '), hint, String(w.active),
+        endpointId
+          ? makeNode('button', { type: 'button', className: 'btn secondary', text: 'Testar evento', onClick: async () => {
+              await devPost('webhook_test', { endpointId, eventType: 'webhook.test' });
+              await loadDeveloperCenter();
+            } })
+          : '—',
+      ];
+    }), 'Nenhum endpoint webhook registado.');
 
     renderDevTable('dev-wh-deliveries', ['Evento', 'Status', 'Tentativas', 'HTTP / Erro', 'Ação'], (d.webhookDeliveries || []).map((del) => [
       `${del.eventType} (${del.eventId})`, del.status, `${del.attempts}/${del.maxAttempts}`,
@@ -205,16 +211,23 @@ async function loadDeveloperCenter() {
         : '—',
     ]), 'Sem entregas de webhook ainda.');
 
-    renderDevTable('dev-links-list', ['Título', 'Modo', 'Valor', 'Ativo'], (d.paymentLinks || []).map((l) => [
-      l.title, l.mode, fmtBrl(l.amountMinor), String(l.active),
+    renderDevTable('dev-links-list', ['Título', 'Modo', 'Valor', 'Estado', 'URL / Slug'], (d.paymentLinks || []).map((l) => [
+      l.title, l.mode, fmtBrl(l.amountMinor), l.status || (l.active ? 'active' : 'inactive'), l.url || l.slug || '—',
     ]), 'Nenhum link de pagamento criado.');
 
-    renderDevTable('dev-wallets-list', ['Label', 'Papel', 'Rede', 'Endereço (Watch-Only)', 'Custódia'], (d.wallets || []).map((w) => [
-      w.label || '—', w.walletRole || 'merchant', w.network || 'liquid', w.address || '—', 'watch-only (zero chaves privadas)',
-    ]), 'Nenhuma carteira Liquid watch-only associada.');
+    renderDevTable('dev-wallets-list', ['Label', 'Modo', 'Rede', 'Endereço (Watch-Only)', 'Custódia & Saldo'], (d.wallets || []).map((w) => {
+      const custodyLabel = w.custodyModel === 'assigned_watch_only'
+        ? 'watch-only atribuída (zero chaves privadas · gate de signer obrigatório)'
+        : w.confidential
+          ? 'watch-only confidencial (saldo nunca exibido como 0)'
+          : 'watch-only (zero chaves privadas)';
+      return [
+        w.label || '—', w.mode || w.walletRole || 'watch_only', w.network || 'liquid', w.addressMasked || w.address || '—', custodyLabel,
+      ];
+    }), 'Nenhuma carteira Liquid watch-only associada.');
 
     renderDevTable('dev-wd-list', ['Modo', 'Destino', 'Valor', 'Taxa', 'Status'], (d.withdrawals || []).map((w) => [
-      w.mode, `${w.destinationType}: ${w.destinationValue}`, fmtBrl(w.requestedMinor), fmtBrl(w.feeMinor), w.status,
+      w.mode, `${w.destinationType}: ${w.destinationMasked || w.destinationValue || '—'}`, fmtBrl(w.amountMinor ?? w.requestedMinor ?? 0), fmtBrl(w.feeMinor ?? 0), w.status,
     ]), 'Nenhum pedido de levantamento.');
   } catch {
     banner.textContent = 'Não foi possível contactar o Developer Center.';
@@ -262,7 +275,7 @@ document.getElementById('dev-link-create')?.addEventListener('click', async () =
   const r = await devPost('link_create', { title, amountMinor, mode });
   const out = document.getElementById('dev-checkout-out');
   if (out) {
-    out.textContent = r.ok ? `Link ${mode} criado com sucesso (${r.data.referenceId || r.data.id}).` : `Erro (${r.status}): ${r.data.error || 'falha'}`;
+    out.textContent = r.ok ? `Link ${mode} criado com sucesso (${r.data.url || r.data.slug || r.data.referenceId || r.data.id}).` : `Erro (${r.status}): ${r.data.error || 'falha'}`;
     out.classList.remove('hidden');
   }
   await loadDeveloperCenter();

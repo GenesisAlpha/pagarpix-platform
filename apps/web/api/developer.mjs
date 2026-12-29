@@ -54,7 +54,7 @@ function isSameOrigin(req, url, env) {
   return origin === url.origin || isAllowedOrigin(origin, PRODUCT, env);
 }
 
-async function callEngine({ env, authz, method, path, query = '', payload = null, token }) {
+async function callEngine({ env, authz, method, path, query = '', payload = null, token, extraHeaders = {} }) {
   const engineUrl = (env.ATLASCORE_ENGINE_URL || '').replace(/\/+$/, '');
   const signingSecret = env.ATLASCORE_CONTEXT_SIGNING_SECRET || '';
   if (!engineUrl || !signingSecret || !token) {
@@ -68,6 +68,7 @@ async function callEngine({ env, authz, method, path, query = '', payload = null
       Accept: 'application/json',
       ...(payload ? { 'Content-Type': 'application/json' } : {}),
       Authorization: `Bearer ${token}`,
+      ...extraHeaders,
       ...buildEngineContextHeaders(authz, {
         method,
         path,
@@ -284,17 +285,19 @@ export default {
       }
 
       if (method === 'POST' && action === 'withdrawal_create') {
+        const externalId = String(body.externalId || body.idempotencyKey || `wd-${Date.now()}`).trim().slice(0, 120);
         const r = await callEngine({
           env,
           authz,
           method: 'POST',
           path: '/v1/withdrawals',
+          extraHeaders: { 'Idempotency-Key': externalId },
           payload: {
+            externalId,
             mode: body.mode === 'automatic' ? 'automatic' : 'manual',
             destinationType: body.destinationType === 'liquid' ? 'liquid' : 'pix',
             destinationValue: String(body.destinationValue || '').trim(),
             amountMinor: Number(body.amountMinor),
-            idempotencyKey: String(body.idempotencyKey || `wd-${Date.now()}`),
           },
           token,
         });
@@ -309,6 +312,7 @@ export default {
           authz,
           method: 'POST',
           path: '/v1/charges',
+          extraHeaders: { 'Idempotency-Key': externalId },
           payload: {
             externalId,
             amountMinor: Number(body.amountMinor),
